@@ -12,6 +12,9 @@ the decisions. The text is the decision's `prov:value`: the operative part of th
 articles. The motivation (`besluit:motivering`) is not in it. A resource in the input container that is not a decision
 is skipped.
 
+A decision has one `prov:value` (besluit-publicatie). If it has several anyway, each is segmented and annotated with
+offsets into that value. A passage that several values have at the same offsets is annotated once.
+
 ## What it does
 
 For each decision, an LLM finds the instance and the items the instance shape describes (e.g. its costs, its

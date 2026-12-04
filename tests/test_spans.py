@@ -201,7 +201,9 @@ def test_the_task_annotates_new_inputs_and_passes_all_inputs_forward(segmentor, 
     import src.task.span_extraction as task_module
 
     done = "http://data.lblod.info/id/besluiten/done"
-    calls = capture_llm_calls(segmentor, [answer(segmentor, segmentor._index_document(TEXT))])
+    # A second prov:value with another tariff: article 1 is at the same offsets in both values, article 3 is not
+    other = TEXT.replace("10 euro", "120 euro")
+    calls = capture_llm_calls(segmentor, [answer(segmentor, segmentor._index_document(text)) for text in (TEXT, other)])
     task = task_module.SpanExtractionTask.__new__(task_module.SpanExtractionTask)
     task.task_uri = "http://example.org/task/flow"
     task.results_container_uris = []
@@ -210,7 +212,7 @@ def test_the_task_annotates_new_inputs_and_passes_all_inputs_forward(segmentor, 
 
     monkeypatch.setattr(task, "fetch_inputs", lambda: [DECISION, done])
     monkeypatch.setattr(task, "match_targets", lambda inputs: {resource: TARGET for resource in inputs})
-    monkeypatch.setattr(task, "fetch_texts", lambda inputs, predicate: {DECISION: TEXT, done: TEXT})
+    monkeypatch.setattr(task, "fetch_texts", lambda inputs, predicate: {DECISION: [TEXT, other], done: [TEXT]})
     monkeypatch.setattr(task, "fetch_annotated", lambda inputs: {done})
     monkeypatch.setattr(task, "annotate", lambda resource, spans: annotated.setdefault(resource, spans))
     monkeypatch.setattr(task, "create_output_container", lambda resource: f"container of {resource}")
@@ -218,14 +220,19 @@ def test_the_task_annotates_new_inputs_and_passes_all_inputs_forward(segmentor, 
 
     task.process()
 
-    assert len(calls) == 1  # the input annotated before is not segmented again
+    procedure = "Een aanvraag gebeurt via het \"e-loket\" van de gemeente, uiterlijk twee weken vooraf."
+    assert len(calls) == 2  # both values, and the input annotated before is not segmented again
     assert list(annotated) == [DECISION]
+    # The shared article 1 once, articles 2 and 3 per value, each with offsets into its own value
     assert [(span["predicate"], span["text"]) for span in annotated[DECISION]] == [
         (str(DCTERMS.description), "De gemeenteraad keurt het retributiereglement voor het gebruik van de sporthal goed."),
         (str(M8G.hasCost), "De retributie bedraagt 10 euro per uur voor verenigingen en 20 euro per uur voor particulieren."),
-        (str(CPSV.follows), "Een aanvraag gebeurt via het \"e-loket\" van de gemeente, uiterlijk twee weken vooraf."),
+        (str(CPSV.follows), procedure),
+        (str(M8G.hasCost), "De retributie bedraagt 120 euro per uur voor verenigingen en 20 euro per uur voor particulieren."),
+        (str(CPSV.follows), procedure),
     ]
-    assert all(TEXT[span["start"]:span["end"]] == span["text"] for span in annotated[DECISION])
+    assert all(value[span["start"]:span["end"]] == span["text"]
+               for value, span in zip([TEXT] * 3 + [other] * 2, annotated[DECISION]))
     assert all(span["text_predicate"] == str(PROV.value) for span in annotated[DECISION])
     assert task.results_container_uris == [f"container of {DECISION}", f"container of {done}"]
 

@@ -149,19 +149,19 @@ class SpanExtractionTask(DecisionTask):
                 targets.setdefault(b["target"]["value"], name)
         return targets
 
-    def fetch_texts(self, inputs: list[str], text_predicate: str) -> dict[str, str]:
-        """The text of each input: its value of the target's text_predicate, in any graph."""
+    def fetch_texts(self, inputs: list[str], text_predicate: str) -> dict[str, list[str]]:
+        """The texts of each input: its values of the target's text_predicate, in any graph."""
         q = f"""
-            SELECT ?resource ?text WHERE {{
+            SELECT DISTINCT ?resource ?text WHERE {{
             VALUES ?resource {{ {" ".join(sparql_escape_uri(resource) for resource in inputs)} }}
             GRAPH ?g {{
                 ?resource {sparql_escape_uri(text_predicate)} ?text .
             }}
             }}
             """
-        texts: dict[str, str] = {}
+        texts: dict[str, list[str]] = {}
         for b in query(q, sudo=True).get("results", {}).get("bindings", []):
-            texts.setdefault(b["resource"]["value"], b["text"]["value"])
+            texts.setdefault(b["resource"]["value"], []).append(b["text"]["value"])
         return texts
 
     def fetch_annotated(self, inputs: list[str]) -> set[str]:
@@ -249,8 +249,8 @@ class SpanExtractionTask(DecisionTask):
                         self.create_output_container(resource))
                     continue
 
-                text = texts.get(resource)
-                if not text or not text.strip():
+                values = [text for text in texts.get(resource, []) if text.strip()]
+                if not values:
                     logger.warning(
                         f"No content available for span extraction on {resource}"
                     )
@@ -258,12 +258,17 @@ class SpanExtractionTask(DecisionTask):
                     continue
 
                 logger.info(f"Extracting the candidate spans of {resource} (target {name})")
-                result = segmentor.segment_and_validate(text, task=self)
-                if not result["conforms"] or result["unlocated"]:
-                    logger.warning(
-                        f"Annotating the spans of {resource} with problems: "
-                        f"{len(result['violations'])} violations, {len(result['unlocated'])} problems in the answer")
-                annotations = self.annotate(resource, candidate_spans(segmentor, result["segments"]))
+                # A span two values share at the same offsets is annotated once
+                spans: dict[tuple, dict] = {}
+                for text in values:
+                    result = segmentor.segment_and_validate(text, task=self)
+                    if not result["conforms"] or result["unlocated"]:
+                        logger.warning(
+                            f"Annotating the spans of {resource} with problems: "
+                            f"{len(result['violations'])} violations, {len(result['unlocated'])} problems in the answer")
+                    for span in candidate_spans(segmentor, result["segments"]):
+                        spans.setdefault((span["predicate"], span["text"], span["start"], span["end"]), span)
+                annotations = self.annotate(resource, list(spans.values()))
                 logger.info(f"Annotated {len(annotations)} candidate spans on {resource}")
 
                 self.results_container_uris.append(
