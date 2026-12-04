@@ -1,0 +1,215 @@
+
+    Find the passages of the numbered decision below that are candidates for the
+    fields of the STRUCTURES described in the system instructions, and return STRICT
+    JSON as specified.
+
+    Document:
+       1|  
+   2|                                  
+   3|                                     Besluit 
+   4|                                     Enig artikel: Het college van burgemeester en schepenen stelt de tarieven van het retributiereglement voor het gebruik van de bibliotheek vast: 
+   5|                                     Artikel 1: Opheffing 
+   6|                                     Het besluit van het college van burgemeester en schepenen van 6 september 2021 van Puurs-Sint-Amands met betrekking tot de vaststelling van de tarieven voor het gebruik van de bibliotheek, wordt opgeheven met ingang van 1 januari 2026.  
+   7|                                     Artikel 2: Tarieven  
+   8|                                     Voor een termijn van 1 januari 2026 tot en met 31 december 2031 worden de retributies voor het gebruik van de bibliotheek als volgt vastgesteld:  
+   9|                                     2.1.Lidmaatschap:  
+  10|                                      
+  11|                                          
+  12|                                              
+  13|                                                   
+  14|                                                 2026 
+  15|                                                 2027 
+  16|                                                 2028 
+  17|                                                 2029 
+  18|                                                 2030 
+  19|                                                 2031 
+  20|                                              
+  21|                                              
+  22|                                                 <18 jaar lidmaatschap 
+  23|                                                 gratis 
+  24|                                                 gratis 
+  25|                                                 gratis 
+  26|                                                 gratis 
+  27|                                                 gratis 
+  28|                                                 gratis 
+  29|                                              
+  30|                                              
+  31|                                                 18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands 
+  32|                                                   12 euro 
+  33|                                                    12 euro 
+  34|                                                   12 euro 
+  35|                                                   13 euro 
+  36|                                                   13 euro 
+  37|                                                   13 euro 
+  38|                                              
+  39|                                              
+  40|                                                 18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands  
+  41|                                                   15 euro 
+  42|                                                   15 euro 
+  43|                                                   15 euro 
+  44|                                                   16 euro 
+  45|                                                   16 euro 
+  46|                                                   16 euro 
+  47|                                              
+  48|                                              
+  49|                                                 18+ lidmaatschap met vrijetijdspas 
+  50|                                                   10 euro 
+  51|                                                   10 euro 
+  52|                                                   10 euro 
+  53|                                                   11 euro 
+  54|                                                   11 euro 
+  55|                                                   11 euro 
+  56|                                              
+  57|                                              
+  58|                                                 18+ lidmaatschap sociaal tarief/houder European Disability Card 
+  59|                                                    6 euro 
+  60|                                                    6 euro 
+  61|                                                    6 euro 
+  62|                                                   6,5 euro 
+  63|                                                   6,5 euro 
+  64|                                                   6,5 euro 
+  65|                                              
+  66|                                          
+  67|                                      
+  68|                                     2.2. Overige retributies: 
+  69|                                      
+  70|                                          
+  71|                                              
+  72|                                                  Duplicaat lenerspas  
+  73|                                                  5 euro  
+  74|                                              
+  75|                                              
+  76|                                                  EID (elektronische identiteitskaart) als lenerspas  
+  77|                                                  gratis  
+  78|                                              
+  79|                                              
+  80|                                                  Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands  
+  81|                                                  1 euro  
+  82|                                              
+  83|                                              
+  84|                                                  Reserveringskosten materialen uit een andere bibliotheek  
+  85|                                                  5 euro  
+  86|                                              
+  87|                                              
+  88|                                                  Vergoeding verloren en beschadigde materialen  
+  89|                                                  Vervangwaarde van de materialen    
+  90|                                              
+  91|                                              
+  92|                                                  Waarborg lidmaatschap tijdelijke woonplaats  
+  93|                                                  35 euro  
+  94|                                              
+  95|                                              
+  96|                                                  Printen en kopiëren A4  
+  97|                                                   0,35 euro  
+  98|                                              
+  99|                                              
+ 100|                                                  Vervanging kaart e-boek  
+ 101|                                                  2,5 euro  
+ 102|                                              
+ 103|                                              
+ 104|                                                  Verkoop afgevoerde materialen – games  
+ 105|                                                  5 euro  
+ 106|                                              
+ 107|                                              
+ 108|                                                  Verkoop afgevoerde materialen – overige  
+ 109|                                                  1 euro  
+ 110|                                              
+ 111|                                              
+ 112|                                                  Verkoop afgevoerde materialen - overige - 20 stuks  
+ 113|                                                 16 euro 
+ 114|                                              
+ 115|                                              
+ 116|                                                  Verkoop afgevoerde materialen - overige - 30 stuks  
+ 117|                                                 24 euro 
+ 118|                                              
+ 119|                                              
+ 120|                                                 Verkoop afgevoerde materialen - overige - 40 stuks 
+ 121|                                                 32 euro 
+ 122|                                              
+ 123|                                              
+ 124|                                                  Verkoop afgevoerde materialen - overige - 50 stuks  
+ 125|                                                 40 euro 
+ 126|                                              
+ 127|                                              
+ 128|                                                  Verkoop afgevoerd materialen – gadgets & bordspellen  
+ 129|                                                  Restwaarde van het materiaal  
+ 130|                                              
+ 131|                                          
+ 132|                                      
+ 133|                                     2.3. Telaatgelden: 
+ 134|                                     Vanuit de bibliotheek wordt onderstaande procedure doorlopen bij het overschrijden van de inleverdatum:  
+ 135|                                     
+ 136|                                          
+ 137|                                              
+ 138|                                              
+ 139|                                              
+ 140|                                          
+ 141|                                          
+ 142|                                              
+ 143|                                                   
+ 144|                                                   
+ 145|                                                 2026 
+ 146|                                                 2027 
+ 147|                                                 2028 
+ 148|                                                 2029 
+ 149|                                                 2030 
+ 150|                                                 2031 
+ 151|                                              
+ 152|                                              
+ 153|                                                 1e herinnering 
+ 154|                                                 Mail 
+ 155|                                                 gratis 
+ 156|                                                 gratis 
+ 157|                                                 gratis 
+ 158|                                                 gratis 
+ 159|                                                 gratis 
+ 160|                                                 gratis 
+ 161|                                              
+ 162|                                              
+ 163|                                                 2e herinnering 
+ 164|                                                 Mail of brief 
+ 165|                                                 gratis 
+ 166|                                                 gratis 
+ 167|                                                 gratis 
+ 168|                                                 gratis 
+ 169|                                                 gratis 
+ 170|                                                 gratis 
+ 171|                                              
+ 172|                                              
+ 173|                                                 3e herinnering + telaatgeld + blokkeren 
+ 174|                                                 Brief 
+ 175|                                                 10 euro 
+ 176|                                                 10 euro 
+ 177|                                                 10 euro 
+ 178|                                                 11 euro 
+ 179|                                                 11 euro 
+ 180|                                                 11 euro 
+ 181|                                              
+ 182|                                          
+ 183|                                      
+ 184|                                     Artikel 3: Bekendmaking 
+ 185|                                     Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen. 
+ 186|                                     De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.  
+ 187|                                      
+ 188|                                  
+ 189|                             
+    
+    PREVIOUS ATTEMPT
+    Your previous answer was converted to RDF and validated against the SHACL shape.
+    Correct the problems below where the document supports it. Keep every occurrence
+    that was correct: do not drop occurrences to avoid problems, and never invent
+    content that is not in the document. Correct the line numbers of the spans the
+    problems point at, and copy their first and last words again, verbatim from the
+    document.
+
+    Previous answer:
+    {"segments": [{"id": "N1", "shape": "S7", "start": 3, "end": 186, "first": "Besluit", "last": "2017 en latere wijzigingen.", "properties": [{"property": "S7.P6", "start": 4, "end": 4, "first": "Het college van burgemeester en schepenen stelt de tarieven van het retributiereglement voor het gebruik van de bibliotheek vast:", "last": "voor het gebruik van de bibliotheek vast:"}, {"property": "S7.P25", "start": 4, "end": 4, "first": "retributiereglement voor het gebruik van de bibliotheek", "last": "retributiereglement voor het gebruik van de bibliotheek"}, {"property": "S7.P12", "start": 8, "end": 8, "first": "Voor een termijn van 1 januari 2026 tot en met 31 december 2031", "last": "tot en met 31 december 2031", "value": "2026-01-01T00:00:00"}, {"property": "S7.P11", "start": 8, "end": 8, "first": "tot en met 31 december 2031", "last": "31 december 2031", "value": "2031-12-31T23:59:59"}, {"property": "S7.P28", "start": 185, "end": 186, "first": "Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.", "last": "2017 en latere wijzigingen."}, {"property": "S7.P15", "ref": "N2"}, {"property": "S7.P15", "ref": "N3"}, {"property": "S7.P15", "ref": "N4"}, {"property": "S7.P15", "ref": "N5"}, {"property": "S7.P15", "ref": "N6"}, {"property": "S7.P15", "ref": "N7"}, {"property": "S7.P15", "ref": "N8"}, {"property": "S7.P15", "ref": "N9"}, {"property": "S7.P15", "ref": "N10"}, {"property": "S7.P15", "ref": "N11"}, {"property": "S7.P15", "ref": "N12"}, {"property": "S7.P15", "ref": "N13"}, {"property": "S7.P15", "ref": "N14"}, {"property": "S7.P15", "ref": "N15"}, {"property": "S7.P15", "ref": "N16"}, {"property": "S7.P15", "ref": "N17"}, {"property": "S7.P15", "ref": "N18"}, {"property": "S7.P15", "ref": "N19"}, {"property": "S7.P15", "ref": "N20"}, {"property": "S7.P15", "ref": "N21"}, {"property": "S7.P15", "ref": "N22"}, {"property": "S7.P15", "ref": "N23"}, {"property": "S7.P15", "ref": "N24"}, {"property": "S7.P15", "ref": "N25"}, {"property": "S7.P15", "ref": "N26"}, {"property": "S7.P15", "ref": "N27"}]}, {"id": "N2", "shape": "S3", "start": 22, "end": 28, "first": "<18 jaar lidmaatschap", "last": "gratis", "properties": [{"property": "S3.P1", "start": 22, "end": 28, "first": "<18 jaar lidmaatschap", "last": "gratis"}, {"property": "S3.P3", "start": 22, "end": 22, "first": "<18 jaar lidmaatschap", "last": "<18 jaar lidmaatschap"}]}, {"id": "N3", "shape": "S3", "start": 31, "end": 37, "first": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands", "last": "13 euro", "properties": [{"property": "S3.P1", "start": 31, "end": 37, "first": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands", "last": "13 euro"}, {"property": "S3.P3", "start": 31, "end": 31, "first": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands", "last": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands"}]}, {"id": "N4", "shape": "S3", "start": 40, "end": 46, "first": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands", "last": "16 euro", "properties": [{"property": "S3.P1", "start": 40, "end": 46, "first": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands", "last": "16 euro"}, {"property": "S3.P3", "start": 40, "end": 40, "first": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands", "last": "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands"}]}, {"id": "N5", "shape": "S3", "start": 49, "end": 55, "first": "18+ lidmaatschap met vrijetijdspas", "last": "11 euro", "properties": [{"property": "S3.P1", "start": 49, "end": 55, "first": "18+ lidmaatschap met vrijetijdspas", "last": "11 euro"}, {"property": "S3.P3", "start": 49, "end": 49, "first": "18+ lidmaatschap met vrijetijdspas", "last": "18+ lidmaatschap met vrijetijdspas"}]}, {"id": "N6", "shape": "S3", "start": 58, "end": 64, "first": "18+ lidmaatschap sociaal tarief/houder European Disability Card", "last": "6,5 euro", "properties": [{"property": "S3.P1", "start": 58, "end": 64, "first": "18+ lidmaatschap sociaal tarief/houder European Disability Card", "last": "6,5 euro"}, {"property": "S3.P3", "start": 58, "end": 58, "first": "18+ lidmaatschap sociaal tarief/houder European Disability Card", "last": "18+ lidmaatschap sociaal tarief/houder European Disability Card"}]}, {"id": "N7", "shape": "S3", "start": 72, "end": 73, "first": "Duplicaat lenerspas", "last": "5 euro", "properties": [{"property": "S3.P1", "start": 72, "end": 73, "first": "Duplicaat lenerspas", "last": "5 euro"}, {"property": "S3.P3", "start": 72, "end": 72, "first": "Duplicaat lenerspas", "last": "Duplicaat lenerspas"}]}, {"id": "N8", "shape": "S3", "start": 76, "end": 77, "first": "EID (elektronische identiteitskaart) als lenerspas", "last": "gratis", "properties": [{"property": "S3.P1", "start": 76, "end": 77, "first": "EID (elektronische identiteitskaart) als lenerspas", "last": "gratis"}, {"property": "S3.P3", "start": 76, "end": 76, "first": "EID (elektronische identiteitskaart) als lenerspas", "last": "EID (elektronische identiteitskaart) als lenerspas"}]}, {"id": "N9", "shape": "S3", "start": 80, "end": 81, "first": "Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands", "last": "1 euro", "properties": [{"property": "S3.P1", "start": 80, "end": 81, "first": "Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands", "last": "1 euro"}, {"property": "S3.P3", "start": 80, "end": 80, "first": "Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands", "last": "Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands"}]}, {"id": "N10", "shape": "S3", "start": 84, "end": 85, "first": "Reserveringskosten materialen uit een andere bibliotheek", "last": "5 euro", "properties": [{"property": "S3.P1", "start": 84, "end": 85, "first": "Reserveringskosten materialen uit een andere bibliotheek", "last": "5 euro"}, {"property": "S3.P3", "start": 84, "end": 84, "first": "Reserveringskosten materialen uit een andere bibliotheek", "last": "Reserveringskosten materialen uit een andere bibliotheek"}]}, {"id": "N11", "shape": "S3", "start": 88, "end": 89, "first": "Vergoeding verloren en beschadigde materialen", "last": "Vervangwaarde van de materialen", "properties": [{"property": "S3.P1", "start": 88, "end": 89, "first": "Vergoeding verloren en beschadigde materialen", "last": "Vervangwaarde van de materialen"}, {"property": "S3.P3", "start": 88, "end": 88, "first": "Vergoeding verloren en beschadigde materialen", "last": "Vergoeding verloren en beschadigde materialen"}]}, {"id": "N12", "shape": "S3", "start": 92, "end": 93, "first": "Waarborg lidmaatschap tijdelijke woonplaats", "last": "35 euro", "properties": [{"property": "S3.P1", "start": 92, "end": 93, "first": "Waarborg lidmaatschap tijdelijke woonplaats", "last": "35 euro"}, {"property": "S3.P3", "start": 92, "end": 92, "first": "Waarborg lidmaatschap tijdelijke woonplaats", "last": "Waarborg lidmaatschap tijdelijke woonplaats"}]}, {"id": "N13", "shape": "S3", "start": 96, "end": 97, "first": "Printen en kopiëren A4", "last": "0,35 euro", "properties": [{"property": "S3.P1", "start": 96, "end": 97, "first": "Printen en kopiëren A4", "last": "0,35 euro"}, {"property": "S3.P3", "start": 96, "end": 96, "first": "Printen en kopiëren A4", "last": "Printen en kopiëren A4"}]}, {"id": "N14", "shape": "S3", "start": 100, "end": 101, "first": "Vervanging kaart e-boek", "last": "2,5 euro", "properties": [{"property": "S3.P1", "start": 100, "end": 101, "first": "Vervanging kaart e-boek", "last": "2,5 euro"}, {"property": "S3.P3", "start": 100, "end": 100, "first": "Vervanging kaart e-boek", "last": "Vervanging kaart e-boek"}]}, {"id": "N15", "shape": "S3", "start": 104, "end": 105, "first": "Verkoop afgevoerde materialen – games", "last": "5 euro", "properties": [{"property": "S3.P1", "start": 104, "end": 105, "first": "Verkoop afgevoerde materialen – games", "last": "5 euro"}, {"property": "S3.P3", "start": 104, "end": 104, "first": "Verkoop afgevoerde materialen – games", "last": "Verkoop afgevoerde materialen – games"}]}, {"id": "N16", "shape": "S3", "start": 108, "end": 109, "first": "Verkoop afgevoerde materialen – overige", "last": "1 euro", "properties": [{"property": "S3.P1", "start": 108, "end": 109, "first": "Verkoop afgevoerde materialen – overige", "last": "1 euro"}, {"property": "S3.P3", "start": 108, "end": 108, "first": "Verkoop afgevoerde materialen – overige", "last": "Verkoop afgevoerde materialen – overige"}]}, {"id": "N17", "shape": "S3", "start": 112, "end": 113, "first": "Verkoop afgevoerde materialen - overige - 20 stuks", "last": "16 euro", "properties": [{"property": "S3.P1", "start": 112, "end": 113, "first": "Verkoop afgevoerde materialen - overige - 20 stuks", "last": "16 euro"}, {"property": "S3.P3", "start": 112, "end": 112, "first": "Verkoop afgevoerde materialen - overige - 20 stuks", "last": "Verkoop afgevoerde materialen - overige - 20 stuks"}]}, {"id": "N18", "shape": "S3", "start": 116, "end": 117, "first": "Verkoop afgevoerde materialen - overige - 30 stuks", "last": "24 euro", "properties": [{"property": "S3.P1", "start": 116, "end": 117, "first": "Verkoop afgevoerde materialen - overige - 30 stuks", "last": "24 euro"}, {"property": "S3.P3", "start": 116, "end": 116, "first": "Verkoop afgevoerde materialen - overige - 30 stuks", "last": "Verkoop afgevoerde materialen - overige - 30 stuks"}]}, {"id": "N19", "shape": "S3", "start": 120, "end": 121, "first": "Verkoop afgevoerde materialen - overige - 40 stuks", "last": "32 euro", "properties": [{"property": "S3.P1", "start": 120, "end": 121, "first": "Verkoop afgevoerde materialen - overige - 40 stuks", "last": "32 euro"}, {"property": "S3.P3", "start": 120, "end": 120, "first": "Verkoop afgevoerde materialen - overige - 40 stuks", "last": "Verkoop afgevoerde materialen - overige - 40 stuks"}]}, {"id": "N20", "shape": "S3", "start": 124, "end": 125, "first": "Verkoop afgevoerde materialen - overige - 50 stuks", "last": "40 euro", "properties": [{"property": "S3.P1", "start": 124, "end": 125, "first": "Verkoop afgevoerde materialen - overige - 50 stuks", "last": "40 euro"}, {"property": "S3.P3", "start": 124, "end": 124, "first": "Verkoop afgevoerde materialen - overige - 50 stuks", "last": "Verkoop afgevoerde materialen - overige - 50 stuks"}]}, {"id": "N21", "shape": "S3", "start": 128, "end": 129, "first": "Verkoop afgevoerd materialen – gadgets & bordspellen", "last": "Restwaarde van het materiaal", "properties": [{"property": "S3.P1", "start": 128, "end": 129, "first": "Verkoop afgevoerd materialen – gadgets & bordspellen", "last": "Restwaarde van het materiaal"}, {"property": "S3.P3", "start": 128, "end": 128, "first": "Verkoop afgevoerd materialen – gadgets & bordspellen", "last": "Verkoop afgevoerd materialen – gadgets & bordspellen"}]}, {"id": "N22", "shape": "S3", "start": 153, "end": 160, "first": "1e herinnering", "last": "gratis", "properties": [{"property": "S3.P1", "start": 153, "end": 160, "first": "1e herinnering", "last": "gratis"}, {"property": "S3.P3", "start": 153, "end": 153, "first": "1e herinnering", "last": "1e herinnering"}]}, {"id": "N23", "shape": "S3", "start": 163, "end": 170, "first": "2e herinnering", "last": "gratis", "properties": [{"property": "S3.P1", "start": 163, "end": 170, "first": "2e herinnering", "last": "gratis"}, {"property": "S3.P3", "start": 163, "end": 163, "first": "2e herinnering", "last": "2e herinnering"}]}, {"id": "N24", "shape": "S3", "start": 173, "end": 180, "first": "3e herinnering + telaatgeld + blokkeren", "last": "11 euro", "properties": [{"property": "S3.P1", "start": 173, "end": 180, "first": "3e herinnering + telaatgeld + blokkeren", "last": "11 euro"}, {"property": "S3.P3", "start": 173, "end": 173, "first": "3e herinnering + telaatgeld + blokkeren", "last": "3e herinnering + telaatgeld + blokkeren"}]}, {"id": "N25", "shape": "S6", "start": 185, "end": 185, "first": "Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.", "last": "2017 en latere wijzigingen.", "properties": [{"property": "S6.P4", "start": 185, "end": 185, "first": "Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.", "last": "2017 en latere wijzigingen."}]}, {"id": "N26", "shape": "S6", "start": 186, "end": 186, "first": "De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.", "last": "2017 en latere wijzigingen.", "properties": [{"property": "S6.P4", "start": 186, "end": 186, "first": "De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.", "last": "2017 en latere wijzigingen."}]}, {"id": "N27", "shape": "S9", "start": 134, "end": 134, "first": "Vanuit de bibliotheek wordt onderstaande procedure doorlopen bij het overschrijden van de inleverdatum:", "last": "bij het overschrijden van de inleverdatum:", "properties": [{"property": "S9.P1", "start": 134, "end": 134, "first": "Vanuit de bibliotheek wordt onderstaande procedure doorlopen bij het overschrijden van de inleverdatum:", "last": "bij het overschrijden van de inleverdatum:"}]}]}
+
+    Problems:
+    - N1, property S7.P15: N25 is not an instance of <http://data.europa.eu/m8g/Cost>; give the "ref" of an S3 occurrence
+- N1, property S7.P15: N26 is not an instance of <http://data.europa.eu/m8g/Cost>; give the "ref" of an S3 occurrence
+- N1, property S7.P15: N27 is not an instance of <http://data.europa.eu/m8g/Cost>; give the "ref" of an S3 occurrence
+- N25 is not referred to by any relation; it could be referred to by N1 via S7.P17 (hasLegalResource)
+- N26 is not referred to by any relation; it could be referred to by N1 via S7.P17 (hasLegalResource)
+- N27 is not referred to by any relation; it could be referred to by N1 via S7.P10 (follows)
+    

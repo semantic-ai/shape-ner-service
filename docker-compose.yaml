@@ -15,7 +15,7 @@ services:
       - "5678:5678"
       - "5679:5679" # debugpy for tests, see .vscode/launch.json
     networks:
-      app-decide_default:
+      app-lpdc-digitaal-loket_default:
         aliases:
           - shape-ner-service
     environment:
@@ -45,5 +45,5 @@ services:
       - ./docker-compose.yaml:/tmp/docker-compose.yaml
 
 networks:
-  app-decide_default:
+  app-lpdc-digitaal-loket_default:
     external: true

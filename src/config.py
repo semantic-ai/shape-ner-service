@@ -50,7 +50,7 @@ class LlmConfig(BaseModel):
 class TargetConfig(BaseModel):
     """
     A kind of task input and how to segment it, after the targets of the annotation-review-service: which inputs it
-    applies to (a SPARQL check on ?target) and the SHACL node shapes to segment them along. Relative paths are
+    applies to (a SPARQL check on ?target) and the SHACL shape to segment them along. Relative paths are
     resolved against the project root.
     """
 
@@ -63,18 +63,11 @@ class TargetConfig(BaseModel):
     )
     prefixes: str = Field(
         default="",
-        description="PREFIX declarations used by target_filter and related_entities"
+        description="PREFIX declarations used by target_filter"
     )
     target_filter: str = Field(
         description="SPARQL graph pattern on ?target, a resource in the task's input container: the target applies "
-                    "to the resources it matches, e.g. '?target a eli:Expression .'"
-    )
-    related_entities: str | None = Field(
-        default=None,
-        description="SPARQL graph pattern binding ?entity from ?target: existing entities related to the target, which "
-                    "the entities found in its text can refer to (e.g. the mandatarissen of the body that held a "
-                    "session); none for none. It can also bind ?label, describing the entity to the LLM (e.g. a "
-                    "mandataris's name and role). They are never changed"
+                    "to the resources it matches, e.g. '?target a besluit:Besluit .'"
     )
     text_predicate: str = Field(
         description="Property of the input resource holding the text to segment"
@@ -82,39 +75,20 @@ class TargetConfig(BaseModel):
     shape_path: str = Field(
         description="SHACL shape (Turtle) describing what to segment"
     )
-    node_shapes: list[str] = Field(
-        default=[],
-        description="Node shapes of the SHACL shape to segment; empty for all"
-    )
-    html_example_path: str | None = Field(
+    example_text_path: str | None = Field(
         default=None,
-        description="Example HTML document whose element ids match the shape's usage notes; none for no examples"
+        description="Text of a worked example, shown numbered in the prompt with the answer in example_answer_path; "
+                    "none for no worked example"
     )
-    ontologies: list[str] = Field(
-        default=[],
-        description="Vocabularies whose rdfs:subClassOf hierarchy decides which shapes an existing entity can play"
-    )
-    usage_note_predicate: str | None = Field(
+    example_answer_path: str | None = Field(
         default=None,
-        description="Property of the shape's node and property shapes holding the id of their example element"
+        description="The expected JSON answer for the text in example_text_path, with the keys of the prompt"
     )
     placeholders: bool = Field(
         default=False,
         description="A relation to a class that no node shape in scope is of can also be given as the passage that "
-                    "mentions what it refers to (e.g. the minutes of a session): that becomes a new entity of the "
+                    "mentions what it refers to (e.g. a target audience): that becomes a new entity of the "
                     "relation's sh:class, one per distinct passage, without properties of its own"
-    )
-    prompt_rules: list[str] = Field(
-        default=[],
-        description="Rules on how the target's documents are divided, added to the prompt's rules on spans, "
-                    "e.g. that an occurrence is never split at a heading"
-    )
-    numbered_parts: bool = Field(
-        default=False,
-        description="The occurrences of a structure are numbered, with numbered sub-parts (e.g. 'Artikel 1.1' under "
-                    "'Artikel 1'): the prompt tells the LLM that a sub-part belongs to its part, and a sub-part or an "
-                    "occurrence without a number after a numbered one that the LLM returns anyway is merged into the "
-                    "occurrence before it"
     )
 
 

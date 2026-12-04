@@ -1,4 +1,3 @@
-requests==2.34.2
 langchain==1.3.2
 langchain-core==1.4.0
 # LLM providers for init_chat_model: mistralai (config.json), ollama (also used by the test replays)
@@ -10,7 +9,6 @@ rdflib==7.2.1
 pyshacl==0.31.0
 # pyshacl dependency, pinned to the last version compatible with rdflib 7.2.1 (newer ones require a newer rdflib)
 owlrl==7.1.4
-beautifulsoup4==4.15.0
 fastapi==0.121.1
 pydantic==2.13.4
 https://github.com/semantic-ai/decide-ai-service-base/releases/download/v0.3.4/decide_ai_service_base-0.3.4-py3-none-any.whl

@@ -14,11 +14,11 @@ def register_airo():
         GRAPH $graph {
             example:DECIDe a airo:AISystem ;
                 airo:isDevelopedBy $provider ;
-                airo:hasComponent example:entity-extraction .
+                airo:hasComponent example:span-extraction .
                 
             $provider a airo:AIDeveloper .
             
-            example:entity-extraction a lblod:AIComponent .
+            example:span-extraction a lblod:AIComponent .
         }
     }
     """)

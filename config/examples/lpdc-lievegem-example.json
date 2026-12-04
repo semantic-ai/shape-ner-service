@@ -1,0 +1,239 @@
+{
+  "segments": [
+    {
+      "id": "N1",
+      "shape": "S7",
+      "start": 1,
+      "end": 323,
+      "first": "Belastingreglement op tweede",
+      "last": "gemeentelijke website.",
+      "properties": [
+        {
+          "property": "S7.P1",
+          "start": 17,
+          "end": 20,
+          "first": "Algemeen",
+          "last": "gevestigd is."
+        },
+        {
+          "property": "S7.P1",
+          "start": 144,
+          "end": 180,
+          "first": "§1. Een tweede verblijf",
+          "last": "lijst)."
+        },
+        {
+          "property": "S7.P6",
+          "start": 58,
+          "end": 67,
+          "first": "De doelstelling is tweeledig.",
+          "last": "personenbelasting."
+        },
+        {
+          "property": "S7.P6",
+          "start": 197,
+          "end": 198,
+          "first": "Er wordt voor de",
+          "last": "verblijven."
+        },
+        {
+          "property": "S7.P8",
+          "start": 184,
+          "end": 194,
+          "first": "§2. Worden niet als",
+          "last": "vergunde functie."
+        },
+        {
+          "property": "S7.P12",
+          "start": 132,
+          "end": 133,
+          "first": "Artikel 2",
+          "last": "1 januari 2026.",
+          "value": "2026-01-01T00:00:00"
+        },
+        {
+          "property": "S7.P28",
+          "start": 3,
+          "end": 14,
+          "first": "Regelgeving",
+          "last": "tweede verblijven 2026-2031"
+        },
+        {
+          "property": "S7.P28",
+          "start": 300,
+          "end": 305,
+          "first": "Zonder afbreuk te doen",
+          "last": "inkomsten betreffen."
+        },
+        {
+          "property": "S7.P15",
+          "ref": "N2"
+        },
+        {
+          "property": "S7.P15",
+          "ref": "N4"
+        },
+        {
+          "property": "S7.P15",
+          "ref": "N5"
+        },
+        {
+          "property": "S7.P19",
+          "ref": "N3"
+        },
+        {
+          "property": "S7.P10",
+          "ref": "N6"
+        },
+        {
+          "property": "S7.P10",
+          "ref": "N8"
+        },
+        {
+          "property": "S7.P10",
+          "ref": "N9"
+        }
+      ]
+    },
+    {
+      "id": "N2",
+      "shape": "S3",
+      "start": 69,
+      "end": 69,
+      "first": "De aanslag wordt vanaf",
+      "last": "naar 1.300 euro.",
+      "properties": [
+        {
+          "property": "S3.P1",
+          "start": 69,
+          "end": 69,
+          "first": "De aanslag wordt vanaf",
+          "last": "naar 1.300 euro."
+        }
+      ]
+    },
+    {
+      "id": "N3",
+      "shape": "S8",
+      "start": 200,
+      "end": 203,
+      "first": "De belasting is verschuldigd",
+      "last": "ingediend.",
+      "properties": [
+        {
+          "property": "S8.P1",
+          "start": 200,
+          "end": 203,
+          "first": "De belasting is verschuldigd",
+          "last": "ingediend."
+        },
+        {
+          "property": "S8.P2",
+          "ref": "N7"
+        }
+      ]
+    },
+    {
+      "id": "N4",
+      "shape": "S3",
+      "start": 220,
+      "end": 222,
+      "first": "De belasting bedraagt 1.300",
+      "last": "per inventarisjaar.",
+      "properties": [
+        {
+          "property": "S3.P1",
+          "start": 220,
+          "end": 222,
+          "first": "De belasting bedraagt 1.300",
+          "last": "per inventarisjaar."
+        }
+      ]
+    },
+    {
+      "id": "N5",
+      "shape": "S3",
+      "start": 226,
+      "end": 226,
+      "first": "Het bedrag vermeld in",
+      "last": "jaarlijks geïndexeerd",
+      "properties": [
+        {
+          "property": "S3.P1",
+          "start": 226,
+          "end": 226,
+          "first": "Het bedrag vermeld in",
+          "last": "jaarlijks geïndexeerd"
+        }
+      ]
+    },
+    {
+      "id": "N6",
+      "shape": "S9",
+      "start": 240,
+      "end": 247,
+      "first": "§1. De belastingsplichtige moet",
+      "last": "binnen de maand te geschieden.",
+      "properties": [
+        {
+          "property": "S9.P1",
+          "start": 240,
+          "end": 247,
+          "first": "§1. De belastingsplichtige moet",
+          "last": "binnen de maand te geschieden."
+        }
+      ]
+    },
+    {
+      "id": "N7",
+      "shape": "S4",
+      "start": 243,
+      "end": 244,
+      "first": "Dit formulier moet correct",
+      "last": "bewijsstukken en foto's.",
+      "properties": [
+        {
+          "property": "S4.P1",
+          "start": 243,
+          "end": 244,
+          "first": "Dit formulier moet correct",
+          "last": "bewijsstukken en foto's."
+        }
+      ]
+    },
+    {
+      "id": "N8",
+      "shape": "S9",
+      "start": 272,
+      "end": 279,
+      "first": "§1. De belasting wordt",
+      "last": "op de inkomsten.",
+      "properties": [
+        {
+          "property": "S9.P1",
+          "start": 272,
+          "end": 279,
+          "first": "§1. De belasting wordt",
+          "last": "op de inkomsten."
+        }
+      ]
+    },
+    {
+      "id": "N9",
+      "shape": "S9",
+      "start": 283,
+      "end": 296,
+      "first": "§1. De belastingschuldige of zijn",
+      "last": "beslissing.",
+      "properties": [
+        {
+          "property": "S9.P1",
+          "start": 283,
+          "end": 296,
+          "first": "§1. De belastingschuldige of zijn",
+          "last": "beslissing."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,649 @@
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix nif: <http://persistence.uni-leipzig.org/nlp2rdf/ontologies/nif-core#> .
+@prefix ns1: <http://data.europa.eu/m8g/> .
+@prefix ns2: <http://schema.org/> .
+@prefix ns3: <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#> .
+@prefix ns4: <http://purl.org/vocab/cpsv#> .
+@prefix oa: <http://www.w3.org/ns/oa#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://example.org/task/SEGTC0003-puurs-bibliotheek-retributie-lpdc> a prov:Activity ;
+    prov:generated [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """<18 jaar lidmaatschap 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 1889 ;
+                            oa:start 1532 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object "De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen." ;
+                    rdf:predicate ns1:hasLegalResource ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 11508 ;
+                            oa:start 11305 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Vanuit de bibliotheek wordt onderstaande procedure doorlopen bij het overschrijden van de inleverdatum:  
+                                    
+                                         
+                                             
+                                             
+                                             
+                                         
+                                         
+                                             
+                                                  
+                                                  
+                                                2026 
+                                                2027 
+                                                2028 
+                                                2029 
+                                                2030 
+                                                2031 
+                                             
+                                             
+                                                1e herinnering 
+                                                Mail 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                             
+                                             
+                                                2e herinnering 
+                                                Mail of brief 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                             
+                                             
+                                                3e herinnering + telaatgeld + blokkeren 
+                                                Brief 
+                                                10 euro 
+                                                10 euro 
+                                                10 euro 
+                                                11 euro 
+                                                11 euro 
+                                                11 euro""" ;
+                    rdf:predicate ns4:follows ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 10880 ;
+                            oa:start 8324 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Vervanging kaart e-boek  
+                                                 2,5 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 6345 ;
+                            oa:start 6262 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerde materialen - overige - 40 stuks 
+                                                32 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 7577 ;
+                            oa:start 7470 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands  
+                                                  15 euro 
+                                                  15 euro 
+                                                  15 euro 
+                                                  16 euro 
+                                                  16 euro 
+                                                  16 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 3060 ;
+                            oa:start 2614 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """1e herinnering 
+                                                Mail 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 9747 ;
+                            oa:start 9343 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands 
+                                                  12 euro 
+                                                   12 euro 
+                                                  12 euro 
+                                                  13 euro 
+                                                  13 euro 
+                                                  13 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 2472 ;
+                            oa:start 2031 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """18+ lidmaatschap sociaal tarief/houder European Disability Card 
+                                                   6 euro 
+                                                   6 euro 
+                                                   6 euro 
+                                                  6,5 euro 
+                                                  6,5 euro 
+                                                  6,5 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 4152 ;
+                            oa:start 3732 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen. 
+                                    De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.""" ;
+                    rdf:predicate ns3:regulation ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 11508 ;
+                            oa:start 11105 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """2e herinnering 
+                                                Mail of brief 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 10302 ;
+                            oa:start 9889 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object "Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen." ;
+                    rdf:predicate ns1:hasLegalResource ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 11267 ;
+                            oa:start 11105 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Vergoeding verloren en beschadigde materialen  
+                                                 Vervangwaarde van de materialen""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 5642 ;
+                            oa:start 5514 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerde materialen - overige - 50 stuks  
+                                                40 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 7828 ;
+                            oa:start 7720 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerde materialen – overige  
+                                                 1 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 6825 ;
+                            oa:start 6728 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerd materialen – gadgets & bordspellen  
+                                                 Restwaarde van het materiaal""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 8103 ;
+                            oa:start 7971 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """3e herinnering + telaatgeld + blokkeren 
+                                                Brief 
+                                                10 euro 
+                                                10 euro 
+                                                10 euro 
+                                                11 euro 
+                                                11 euro 
+                                                11 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 10880 ;
+                            oa:start 10444 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object "retributiereglement voor het gebruik van de bibliotheek" ;
+                    rdf:predicate dcterms:title ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 254 ;
+                            oa:start 199 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Reserveringskosten materialen uit een andere bibliotheek  
+                                                 5 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 5370 ;
+                            oa:start 5256 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerde materialen - overige - 20 stuks  
+                                                16 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 7077 ;
+                            oa:start 6969 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerde materialen – games  
+                                                 5 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 6584 ;
+                            oa:start 6489 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object "Voor een termijn van 1 januari 2026 tot en met 31 december 2031" ;
+                    rdf:predicate ns2:availabilityStarts ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 751 ;
+                            oa:start 688 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Duplicaat lenerspas  
+                                                 5 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 4595 ;
+                            oa:start 4518 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object "tot en met 31 december 2031" ;
+                    rdf:predicate ns2:availabilityEnds ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 751 ;
+                            oa:start 724 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Verkoop afgevoerde materialen - overige - 30 stuks  
+                                                24 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 7328 ;
+                            oa:start 7220 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """18+ lidmaatschap met vrijetijdspas 
+                                                  10 euro 
+                                                  10 euro 
+                                                  10 euro 
+                                                  11 euro 
+                                                  11 euro 
+                                                  11 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 3590 ;
+                            oa:start 3202 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Waarborg lidmaatschap tijdelijke woonplaats  
+                                                 35 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 5890 ;
+                            oa:start 5788 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands  
+                                                 1 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 5112 ;
+                            oa:start 4991 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object "Het college van burgemeester en schepenen stelt de tarieven van het retributiereglement voor het gebruik van de bibliotheek vast:" ;
+                    rdf:predicate dcterms:description ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 260 ;
+                            oa:start 131 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """EID (elektronische identiteitskaart) als lenerspas  
+                                                 gratis""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 4847 ;
+                            oa:start 4739 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ],
+        [ a oa:Annotation ;
+            nif:confidence "1.0"^^xsd:float ;
+            oa:hasBody [ a rdf:Statement ;
+                    rdf:object """Printen en kopiëren A4  
+                                                  0,35 euro""" ;
+                    rdf:predicate ns1:hasCost ;
+                    rdf:subject <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:hasTarget [ a oa:SpecificResource ;
+                    oa:hasSelector [ a oa:TextPositionSelector ;
+                            oa:end 6118 ;
+                            oa:start 6034 ] ;
+                    oa:hasSource <https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> ] ;
+            oa:motivatedBy oa:linking ] ;
+    prov:wasAssociatedWith <http://example.org/agent/span-extraction> .
+
+[] a ns3:InstancePublicServiceSnapshot ;
+    ns1:hasCost [ a ns1:Cost ;
+            dcterms:description """18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands  
+                                                  15 euro 
+                                                  15 euro 
+                                                  15 euro 
+                                                  16 euro 
+                                                  16 euro 
+                                                  16 euro"""@nl ;
+            dcterms:title "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """1e herinnering 
+                                                Mail 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis"""@nl ;
+            dcterms:title "1e herinnering"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerde materialen - overige - 40 stuks 
+                                                32 euro"""@nl ;
+            dcterms:title "Verkoop afgevoerde materialen - overige - 40 stuks"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerde materialen - overige - 20 stuks  
+                                                16 euro"""@nl ;
+            dcterms:title "Verkoop afgevoerde materialen - overige - 20 stuks"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerde materialen - overige - 50 stuks  
+                                                40 euro"""@nl ;
+            dcterms:title "Verkoop afgevoerde materialen - overige - 50 stuks"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Reserveringskosten materialen uit een andere bibliotheek  
+                                                 5 euro"""@nl ;
+            dcterms:title "Reserveringskosten materialen uit een andere bibliotheek"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerde materialen – overige  
+                                                 1 euro"""@nl ;
+            dcterms:title "Verkoop afgevoerde materialen – overige"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """18+ lidmaatschap met vrijetijdspas 
+                                                  10 euro 
+                                                  10 euro 
+                                                  10 euro 
+                                                  11 euro 
+                                                  11 euro 
+                                                  11 euro"""@nl ;
+            dcterms:title "18+ lidmaatschap met vrijetijdspas"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Vervanging kaart e-boek  
+                                                 2,5 euro"""@nl ;
+            dcterms:title "Vervanging kaart e-boek"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerde materialen - overige - 30 stuks  
+                                                24 euro"""@nl ;
+            dcterms:title "Verkoop afgevoerde materialen - overige - 30 stuks"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """3e herinnering + telaatgeld + blokkeren 
+                                                Brief 
+                                                10 euro 
+                                                10 euro 
+                                                10 euro 
+                                                11 euro 
+                                                11 euro 
+                                                11 euro"""@nl ;
+            dcterms:title "3e herinnering + telaatgeld + blokkeren"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """EID (elektronische identiteitskaart) als lenerspas  
+                                                 gratis"""@nl ;
+            dcterms:title "EID (elektronische identiteitskaart) als lenerspas"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerd materialen – gadgets & bordspellen  
+                                                 Restwaarde van het materiaal"""@nl ;
+            dcterms:title "Verkoop afgevoerd materialen – gadgets & bordspellen"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Printen en kopiëren A4  
+                                                  0,35 euro"""@nl ;
+            dcterms:title "Printen en kopiëren A4"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Vergoeding verloren en beschadigde materialen  
+                                                 Vervangwaarde van de materialen"""@nl ;
+            dcterms:title "Vergoeding verloren en beschadigde materialen"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Verkoop afgevoerde materialen – games  
+                                                 5 euro"""@nl ;
+            dcterms:title "Verkoop afgevoerde materialen – games"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands 
+                                                  12 euro 
+                                                   12 euro 
+                                                  12 euro 
+                                                  13 euro 
+                                                  13 euro 
+                                                  13 euro"""@nl ;
+            dcterms:title "18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """<18 jaar lidmaatschap 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis"""@nl ;
+            dcterms:title "<18 jaar lidmaatschap"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """18+ lidmaatschap sociaal tarief/houder European Disability Card 
+                                                   6 euro 
+                                                   6 euro 
+                                                   6 euro 
+                                                  6,5 euro 
+                                                  6,5 euro 
+                                                  6,5 euro"""@nl ;
+            dcterms:title "18+ lidmaatschap sociaal tarief/houder European Disability Card"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Waarborg lidmaatschap tijdelijke woonplaats  
+                                                 35 euro"""@nl ;
+            dcterms:title "Waarborg lidmaatschap tijdelijke woonplaats"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands  
+                                                 1 euro"""@nl ;
+            dcterms:title "Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """Duplicaat lenerspas  
+                                                 5 euro"""@nl ;
+            dcterms:title "Duplicaat lenerspas"@nl ],
+        [ a ns1:Cost ;
+            dcterms:description """2e herinnering 
+                                                Mail of brief 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis"""@nl ;
+            dcterms:title "2e herinnering"@nl ] ;
+    ns1:hasLegalResource [ a eli:LegalResource ;
+            dcterms:title "De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen."@nl ],
+        [ a eli:LegalResource ;
+            dcterms:title "Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen."@nl ] ;
+    dcterms:description "Het college van burgemeester en schepenen stelt de tarieven van het retributiereglement voor het gebruik van de bibliotheek vast:"@nl ;
+    dcterms:title "retributiereglement voor het gebruik van de bibliotheek"@nl ;
+    ns4:follows [ a ns4:Rule ;
+            dcterms:description "Vanuit de bibliotheek wordt onderstaande procedure doorlopen bij het overschrijden van de inleverdatum:"@nl ] ;
+    ns2:availabilityEnds "2031-12-31T23:59:59"^^xsd:dateTime ;
+    ns2:availabilityStarts "2026-01-01T00:00:00"^^xsd:dateTime ;
+    ns3:regulation """Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen. 
+                                    De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen."""@nl .
+

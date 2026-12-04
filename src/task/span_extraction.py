@@ -3,24 +3,21 @@ import uuid
 from helpers import query, update, logger
 from string import Template
 from escape_helpers import sparql_escape_uri, sparql_escape_string
-from rdflib import Graph
 
 from decide_ai_service_base.task import DecisionTask
 from decide_ai_service_base.sparql_config import get_prefixes_for_query, GRAPHS, AGENT_TYPES
 from decide_ai_service_base.util import get_agent_uri
-from decide_ai_service_base.annotation import NERAnnotation
+from decide_ai_service_base.annotation import RelationExtractionAnnotation
 
 from ..config import get_config
 from .dedup import get_existing_annotations
 
-EXTRACTOR_COMPONENT = "http://lblod.data.gift/id/components/entity-extraction/v1.0.0"
-SHAPE_NER_OPERATION = "http://lblod.data.gift/id/jobs/concept/TaskOperation/shape-ner"
-# Triples per INSERT DATA when writing a segmentation to the triplestore
-INSERT_BATCH_SIZE = 100
+SPAN_COMPONENT = "http://lblod.data.gift/id/components/span-extraction/v1.0.0"
+SPAN_EXTRACTION_OPERATION = "http://lblod.data.gift/id/jobs/concept/TaskOperation/lpdc-spans"
 
 
 def create_segmentor(target_name: str):
-    """The entity extraction's segmentor, LLMSegmentorWithShape, for a target of the app config."""
+    """The span extraction's segmentor, LLMSegmentorWithShape, for a target of the app config."""
     from ..library.segmentors import LLMSegmentorWithShape
     seg_config = get_config().segmentation
     return LLMSegmentorWithShape(
@@ -35,14 +32,65 @@ def create_segmentor(target_name: str):
     )
 
 
-class EntityExtractionTask(DecisionTask):
+def candidate_spans(segmentor, segments: list[dict]) -> list[dict]:
     """
-    Extract the entities of each input of the task: segment its text along the SHACL node shapes of its target (see
-    segmentation.targets in the app config, and LLMSegmentorWithShape), write the new entities to the AI graph, and
-    link each to the input with an annotation of where in its text the entity was found.
+    The spans of a segmentation that are candidates for a field, as {'predicate', 'text', 'start', 'end'}, in document
+    order and each (predicate, start, end) once:
+    - a value of a root occurrence (one of a structure that no relation of the shape points to, e.g. the public
+      service instance) is a candidate for its property, e.g. dct:description;
+    - an occurrence or passage a relation refers to (e.g. a cost, a requirement, or the passage that mentions a
+      target audience) is, as a whole, a candidate for that relation, e.g. m8g:hasCost. Its own values are not
+      candidates of their own: the whole item is.
+    The segmentation's entities themselves are never written: they only describe where the spans are.
+    """
+    referable = {prop["class"] for definition in segmentor.definitions for prop in definition["properties"]
+                 if prop["class"]}
+    by_uri = {segment["uri"]: segment for segment in segments}
+    spans: dict[tuple, dict] = {}
+
+    def add(predicate: str, text: str, start: int, end: int) -> None:
+        spans.setdefault((predicate, start, end), {"predicate": predicate, "text": text, "start": start, "end": end})
+
+    referred = set()
+    for segment in segments:
+        for prop in segment["properties"]:
+            item = by_uri.get(prop.get("ref"))
+            if item is not None:
+                referred.add(item["uri"])
+                add(prop["path"], item["text"], item["start"], item["end"])
+
+    for segment in segments:
+        if not segment["shape"]:
+            continue  # a placeholder: only a candidate through the relation that refers to it
+        target_class = segmentor.target_classes.get(segment["shape"])
+        is_root = not referable & segmentor._superclasses(target_class or "")
+        if is_root:
+            for prop in segment["properties"]:
+                if "ref" not in prop:
+                    add(prop["path"], prop["text"], prop["start"], prop["end"])
+        elif segment["uri"] not in referred:
+            # A nested item no relation refers to, e.g. when the LLM left out the relation after all its attempts: it
+            # is a candidate for the one relation that can refer to it, if there is only one
+            paths = {prop["path"] for definition in segmentor.definitions for prop in definition["properties"]
+                     if prop["class"] and prop["class"] in segmentor._superclasses(target_class or "")}
+            if len(paths) == 1:
+                add(paths.pop(), segment["text"], segment["start"], segment["end"])
+            else:
+                logger.warning(f"Leaving out {segment['key']}: no relation refers to it, and it could be any of "
+                               f"{sorted(paths)}")
+
+    return sorted(spans.values(), key=lambda span: (span["start"], -span["end"], span["predicate"]))
+
+
+class SpanExtractionTask(DecisionTask):
+    """
+    Find the spans in the text of each input of the task that are candidates for a field of the target's SHACL shape
+    (see segmentation.targets in the app config, and LLMSegmentorWithShape), and annotate each on the input: an
+    oa:Annotation (oa:linking) whose body is the statement <input> <field> "span text", targeting the span's position
+    in the input's text. Nothing else is written: which spans to use is left to the user.
     """
 
-    __task_type__ = SHAPE_NER_OPERATION
+    __task_type__ = SPAN_EXTRACTION_OPERATION
 
     def fetch_inputs(self) -> list[str]:
         """The resources in the task's input container."""
@@ -86,7 +134,7 @@ class EntityExtractionTask(DecisionTask):
         return targets
 
     def fetch_texts(self, inputs: list[str], text_predicate: str) -> dict[str, str]:
-        """The text to segment of each input: its value of the target's text_predicate, in any graph."""
+        """The text of each input: its value of the target's text_predicate, in any graph."""
         q = f"""
             SELECT ?resource ?text WHERE {{
             VALUES ?resource {{ {" ".join(sparql_escape_uri(resource) for resource in inputs)} }}
@@ -100,40 +148,30 @@ class EntityExtractionTask(DecisionTask):
             texts.setdefault(b["resource"]["value"], b["text"]["value"])
         return texts
 
-    def fetch_segmented(self, inputs: list[str]) -> set[str]:
-        """The inputs segmented before: the AI graph already holds annotations of this component on them."""
-        return set(get_existing_annotations(inputs, get_agent_uri(EXTRACTOR_COMPONENT)))
+    def fetch_annotated(self, inputs: list[str]) -> set[str]:
+        """The inputs annotated before: the AI graph already holds annotations of this component on them."""
+        return set(get_existing_annotations(inputs, get_agent_uri(SPAN_COMPONENT)))
 
-    def annotate(self, resource: str, segments: list[dict]) -> list[str]:
+    def annotate(self, resource: str, spans: list[dict]) -> list[str]:
         """
-        Link each new entity to the resource whose text it was found in: an oa:Annotation (oa:tagging) with the entity
-        as oa:hasBody and, as oa:hasTarget, the resource with the entity's position in its text. Returns their URIs.
+        Annotate each span on the resource whose text it was found in: an oa:Annotation (oa:linking) with as body the
+        rdf:Statement <resource> <field> "span text", and as target the resource with the span's position in its text.
+        Returns their URIs.
         """
         return [
-            NERAnnotation(
+            RelationExtractionAnnotation(
+                subject=resource,
+                predicate=sparql_escape_uri(span["predicate"]),
+                obj=sparql_escape_string(span["text"]),
                 activity_id=self.task_uri,
                 source_uri=resource,
-                class_uri=segment["uri"],
-                start=segment["start"],
-                end=segment["end"],
-                agent=get_agent_uri(EXTRACTOR_COMPONENT),
+                start=span["start"],
+                end=span["end"],
+                agent=get_agent_uri(SPAN_COMPONENT),
                 agent_type=AGENT_TYPES["ai_component"],
             ).add_to_triplestore_if_not_exists()
-            for segment in segments
+            for span in spans
         ]
-
-    def insert_segmentation(self, turtle: str) -> None:
-        """Write the segmentation (Turtle from the segmentor) to the AI graph."""
-        triples = Graph().parse(data=turtle, format="turtle").serialize(format="nt").splitlines()
-        triples = [triple for triple in triples if triple.strip()]
-        for i in range(0, len(triples), INSERT_BATCH_SIZE):
-            update(
-                f"INSERT DATA {{ GRAPH {sparql_escape_uri(GRAPHS['ai'])} {{\n"
-                + "\n".join(triples[i:i + INSERT_BATCH_SIZE])
-                + "\n} }",
-                sudo=True,
-            )
-        logger.info(f"Wrote {len(triples)} triples of the segmentation to {GRAPHS['ai']}")
 
     def create_output_container(self, resource: str) -> str:
         """Create an output data container holding the resource; returns its URI."""
@@ -162,8 +200,7 @@ class EntityExtractionTask(DecisionTask):
 
     def process(self):
         """
-        Extract the entities of each input that a target applies to: write them to the AI graph, each with an
-        annotation linking it to the input, which is passed forward.
+        Annotate the candidate spans of each input that a target applies to, and pass the input forward.
         """
         inputs = self.fetch_inputs()
         targets = self.match_targets(inputs)
@@ -177,22 +214,20 @@ class EntityExtractionTask(DecisionTask):
 
         for name in dict.fromkeys(targets.values()):
             resources = [resource for resource in inputs if targets.get(resource) == name]
-            # The shape, examples and vocabularies are loaded once per target
+            # The shape and the worked example are loaded once per target
             segmentor = create_segmentor(name)
             texts = self.fetch_texts(resources, str(segmentor.text_predicate))
 
-            # Inputs segmented before are passed forward without segmenting them again
-            already_segmented = self.fetch_segmented(resources)
-            if already_segmented:
+            # Inputs annotated before are passed forward without asking the LLM again
+            already_annotated = self.fetch_annotated(resources)
+            if already_annotated:
                 logger.info(
-                    f"{len(already_segmented)} of {len(resources)} "
-                    f"inputs of target {name} were already segmented, skipping those")
+                    f"{len(already_annotated)} of {len(resources)} "
+                    f"inputs of target {name} were already annotated, skipping those")
 
             for resource in resources:
-                if resource in already_segmented:
-                    logger.info(
-                        f"Input {resource} was already "
-                        f"segmented, passing it forward without re-segmenting")
+                if resource in already_annotated:
+                    logger.info(f"Input {resource} was already annotated, passing it forward without annotating it again")
                     self.results_container_uris.append(
                         self.create_output_container(resource))
                     continue
@@ -200,27 +235,26 @@ class EntityExtractionTask(DecisionTask):
                 text = texts.get(resource)
                 if not text or not text.strip():
                     logger.warning(
-                        f"No content available for segmentation on {resource}"
+                        f"No content available for span extraction on {resource}"
                     )
                     skipped_empty += 1
                     continue
 
-                logger.info(f"Extracting entities of {resource} (target {name})")
-                result = segmentor.segment_and_validate(text, task=self, target=resource)
+                logger.info(f"Extracting the candidate spans of {resource} (target {name})")
+                result = segmentor.segment_and_validate(text, task=self)
                 if not result["conforms"] or result["unlocated"]:
                     logger.warning(
-                        f"Writing the segmentation of {resource} with problems: "
+                        f"Annotating the spans of {resource} with problems: "
                         f"{len(result['violations'])} violations, {len(result['unlocated'])} problems in the answer")
-                self.insert_segmentation(result["turtle"])
-                annotations = self.annotate(resource, result["segments"])
-                logger.info(f"Linked {len(annotations)} entities to {resource}")
+                annotations = self.annotate(resource, candidate_spans(segmentor, result["segments"]))
+                logger.info(f"Annotated {len(annotations)} candidate spans on {resource}")
 
                 self.results_container_uris.append(
                     self.create_output_container(resource))
 
         if skipped_empty == len(targets):
             raise RuntimeError(
-                f"Entity extraction task {self.task_uri}: "
+                f"Span extraction task {self.task_uri}: "
                 f"all {len(targets)} inputs had empty content, "
                 f"nothing was processed"
             )

@@ -4,18 +4,16 @@ Shared helpers for the segmentation tests: a stand-in task, the LLM usage report
     README.md       title and description
     input.ttl       input: the resource in the task's input container, with the text to segment (the target's
                     text_predicate)
-    context.ttl     input (optional): the existing entities related to the input, which new entities can refer to:
-                    what the target's related_entities query finds. Each has an rdfs:label, for the ?label the
-                    query gives; other subjects in it only provide triples
     prompts/        snapshot of the prompts per attempt (attempt-1-system.txt, attempt-1-user.txt, ...)
     answers.json    the recorded LLM answers, one per attempt
-    output.ttl      expected output: the new entities and their annotations, with the URIs minted per run as blank
-                    nodes and without their mu:uuid
+    output.ttl      expected output: the segmentation's entities (never written, they only describe where the spans
+                    are) and the annotations of the candidate spans, with the URIs minted per run as blank nodes and
+                    without their mu:uuid
     patterns.ttl    patterns the output must match (see below)
-    out/            written by every run, not in git: segments.ttl, what the service writes: the new entities, and
-                    the annotations linking them to the input
+    out/            written by every run, not in git: segments.ttl, the segmentation's entities and the annotations
+                    the service writes
 
-A normal run replays answers.json without the LLM or the triplestore: the segmentor's lookups read context.ttl. It
+A normal run replays answers.json without the LLM or the triplestore. It
 fails when the prompts differ from the snapshot, the output is not isomorphic to output.ttl, or a pattern does not
 match. With SEGMENTATION_RECORD=1 the LLM is called and prompts/, answers.json and output.ttl are
 written (review them with git diff); the patterns are still checked. With SEGMENTATION_RECORD=output only output.ttl
@@ -26,21 +24,22 @@ patterns.ttl has one test:Case node, and everything else in it is a pattern:
     @prefix test: <http://example.org/segmentation-test#> .
 
     [] a test:Case ;
-        test:config <...configs/uittreksel> ;             # a target's URI in the app config (default the first)
-        test:count [ test:class besluit:Artikel ; test:number 6 ] ;   # segmented entities per class
-        test:absent [ a besluit:Artikel ; eli:number "0" ] .          # a pattern the output must not match
+        test:config <...configs/lpdc-instance> ;          # a target's URI in the app config (default the first)
+        test:count [ test:class lpdcExt:InstancePublicServiceSnapshot ; test:number 1 ] ;   # entities per class
+        test:absent [ a rdf:Statement ; rdf:predicate m8g:hasCost ; rdf:object "" ] .     # must not match
 
-    [] a besluit:Artikel ;                                # a blank node is any entity: its new URI is not known
-        eli:number "1" ;
-        prov:value "Invoeren van éénrichtingsverkeer"^^test:startsWith .
+    [] a rdf:Statement ;                                  # a blank node is any node: its new URI is not known
+        rdf:predicate m8g:hasCost ;
+        rdf:object "12 euro"^^test:contains .
 
-A URI in a pattern (e.g. of a related entity in context.ttl) must be in the result as it is.
+A URI in a pattern must be in the result as it is.
 
 Literals are compared on their text, ignoring whitespace differences and language tags; ^^test:startsWith and
 ^^test:contains compare part of it. Blank nodes linked to each other are matched together.
 
 Each test:absent is a blank node with a pattern of its own, written the same way, that the output must not match: e.g.
-[ a besluit:Zitting ; prov:endedAtTime [] ] fails when any session has an end time, as [] matches any value.
+[ a rdf:Statement ; rdf:predicate m8g:hasCost ; rdf:object [] ] fails when any span is a candidate cost, as [] matches
+any value.
 """
 import copy
 import difflib
@@ -50,7 +49,7 @@ from pathlib import Path
 import pytest
 from rdflib import BNode, Dataset, Graph, Literal, Namespace, URIRef
 from rdflib.compare import graph_diff, isomorphic, to_isomorphic
-from rdflib.namespace import RDF, RDFS
+from rdflib.namespace import RDF
 
 # Namespace is a str: use TEST["count"], as TEST.count would be str.count
 TEST = Namespace("http://example.org/segmentation-test#")
@@ -74,9 +73,9 @@ def default_target() -> str:
 
 
 def create_segmentor(target: str | None = None):
-    """The segmentor EntityExtractionTask uses for the target (default the first), with the app config's settings."""
+    """The segmentor SpanExtractionTask uses for the target (default the first), with the app config's settings."""
     from src.config import get_config
-    from src.task.entity_extraction import create_segmentor as create_task_segmentor
+    from src.task.span_extraction import create_segmentor as create_task_segmentor
 
     llm_config = get_config().segmentation.llm
     if llm_config.provider != "ollama" and not llm_config.api_key:
@@ -136,10 +135,6 @@ def load_case(folder: Path) -> dict:
     if len(inputs) != 1:
         raise ValueError(f"{folder.name}/input.ttl must hold one resource with the text to segment ({text_predicate}), "
                          f"found {inputs}")
-    context = Graph()
-    if (folder / "context.ttl").exists():
-        context.parse(folder / "context.ttl", format="turtle")
-
     counts = list(patterns.objects(case, TEST["count"])) if case is not None else []
     absent = []
     for root in (patterns.objects(case, TEST["absent"]) if case is not None else []):
@@ -161,34 +156,11 @@ def load_case(folder: Path) -> dict:
         "target": target,
         "input": inputs[0],
         "text": str(input_graph.value(URIRef(inputs[0]), text_predicate)),
-        "related": {str(s): str(o) for s, o in sorted(context.subject_objects(RDFS.label)) if isinstance(s, URIRef)},
-        "store": context,
         "counts": {str(patterns.value(c, TEST["class"])): int(patterns.value(c, TEST["number"])) for c in counts},
         "expected": expected,
         "absent": absent,
         "answers": json.loads(answers.read_text(encoding="utf-8")) if answers.exists() else None,
     }
-
-
-def use_case_store(segmentor, case: dict) -> None:
-    """Let the segmentor's triplestore lookups read the case's context.ttl instead."""
-    store = case["store"]
-
-    def fetch_related_entities(target_uri):
-        # As the target's related_entities query: the entities in context.ttl with their rdfs:label as label
-        return dict(case["related"]) if target_uri == case["input"] else {}
-
-    def fetch_entities(uris):
-        # Their triples, without the rdfs:label that stands in for the query's ?label
-        graph = Graph()
-        for uri in uris:
-            for p, o in store.predicate_objects(URIRef(uri)):
-                if p != RDFS.label:
-                    graph.add((URIRef(uri), p, o))
-        return graph
-
-    segmentor.fetch_related_entities = fetch_related_entities
-    segmentor.fetch_entities = fetch_entities
 
 
 def capture_llm_calls(segmentor, answers: list | None = None) -> list[dict]:
@@ -227,43 +199,48 @@ def case_segmentor(record: bool, target: str | None = None):
 def run_case(case: dict, record: bool) -> tuple[dict, list[dict], object, TaskStub]:
     """Segment the case's text, replaying its recorded answers or (record) calling the LLM."""
     segmentor = case_segmentor(record, case["target"])
-    use_case_store(segmentor, case)
     calls = capture_llm_calls(segmentor, None if record else case["answers"])
     task = TaskStub(f"http://example.org/task/{case['name']}")
     try:
-        result = segmentor.segment_and_validate(case["text"], task=task, target=case["input"])
+        result = segmentor.segment_and_validate(case["text"], task=task)
     except RuntimeError as e:
         # The segmentor wraps errors of the LLM call, the replay's included
         if isinstance(e.__cause__, RecordingExhausted):
             raise e.__cause__ from None
         raise
-    result["annotations"] = annotate(case, result, task)
+    result["spans"] = candidate_spans(segmentor, result["segments"])
+    result["annotations"] = annotate(case, result["spans"], task)
     return result, calls, segmentor, task
 
 
 # Stands in for the agent URI the service registers for its component at startup (write_agent_info)
-AGENT = URIRef("http://example.org/agent/entity-extraction")
+AGENT = URIRef("http://example.org/agent/span-extraction")
 
 
-def annotate(case: dict, result: dict, task: TaskStub) -> Graph:
+def candidate_spans(segmentor, segments: list[dict]) -> list[dict]:
+    from src.task.span_extraction import candidate_spans as task_candidate_spans
+    return task_candidate_spans(segmentor, segments)
+
+
+def annotate(case: dict, spans: list[dict], task: TaskStub) -> Graph:
     """
-    The annotations the task writes for the result, linking each new entity to the input (EntityExtractionTask.annotate):
-    its NERAnnotation inserts run on an in-memory store instead of the triplestore.
+    The annotations the task writes for the candidate spans on the input (SpanExtractionTask.annotate): its
+    RelationExtractionAnnotation inserts run on an in-memory store instead of the triplestore.
     """
-    import decide_ai_service_base.annotation.ner as ner
-    import src.task.entity_extraction as task_module
+    import decide_ai_service_base.annotation.relation_extraction as relation_extraction
+    import src.task.span_extraction as task_module
     from decide_ai_service_base.sparql_config import GRAPHS
 
     store = Dataset()
-    entity_task = task_module.EntityExtractionTask.__new__(task_module.EntityExtractionTask)
-    entity_task.task_uri = task.task_uri
-    update, get_agent_uri = ner.update, task_module.get_agent_uri
-    ner.update = lambda q, sudo=False: store.update(q)
+    span_task = task_module.SpanExtractionTask.__new__(task_module.SpanExtractionTask)
+    span_task.task_uri = task.task_uri
+    update, get_agent_uri = relation_extraction.update, task_module.get_agent_uri
+    relation_extraction.update = lambda q, sudo=False: store.update(q)
     task_module.get_agent_uri = lambda component: str(AGENT)
     try:
-        entity_task.annotate(case["input"], result["segments"])
+        span_task.annotate(case["input"], spans)
     finally:
-        ner.update, task_module.get_agent_uri = update, get_agent_uri
+        relation_extraction.update, task_module.get_agent_uri = update, get_agent_uri
     annotations = Graph()
     for triple in store.graph(URIRef(GRAPHS["ai"])):
         annotations.add(triple)
@@ -271,7 +248,10 @@ def annotate(case: dict, result: dict, task: TaskStub) -> Graph:
 
 
 def written(result: dict) -> Graph:
-    """What the service writes to the AI graph: the new entities, and the annotations linking them to the input."""
+    """
+    The segmentation's entities, which only describe where the candidate spans are and are never written, together
+    with what the service writes to the AI graph: the annotations of the candidate spans on the input.
+    """
     graph = Graph().parse(data=result["turtle"], format="turtle")
     for triple in result["annotations"]:
         graph.add(triple)

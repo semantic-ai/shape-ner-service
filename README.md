@@ -1,33 +1,74 @@
-# Entity extraction service
+# Shape-ner-service for LPDC
 
-Extracts the entities in texts, as described by SHACL node shapes. Which inputs it handles, and along which node
-shapes, is configured per use case as a target (see [Configuration](#configuration)); the configured target segments
-decision expressions into a decision and its articles.
+Finds the passages in an OSLO decision (`besluit:Besluit` or `besluit:Artikel`) that are candidates for the fields of
+an LPDC public service instance ([instantie shape](config/shapes/instantie-shape.ttl), all fields), and annotates them
+on the decision. The LPDC frontend highlights them, and the user decides whether to copy a passage into a field: the
+service itself creates no instance or other resource.
 
-For each input of a `shape-ner` task that a target applies to, an LLM finds the structures the target's node shapes
-describe and the values of their properties. The service then:
+## Input
 
-- locates every value verbatim in the text;
-- validates the result against the shapes, and asks the LLM again with the violations, up to three times;
-- writes every entity it finds (e.g. a decision and its articles) to the AI graph as a new entity, with a new URI;
-- links each new entity to the input with an `oa:Annotation` (`oa:motivatedBy oa:tagging`): the entity as
-  `oa:hasBody`, and as `oa:hasTarget` the input with a `oa:TextPositionSelector` of where in its text the entity was
-  found. The task's `prov:Activity` generated it, associated with this service's component.
+A task of operation `http://lblod.data.gift/id/jobs/concept/TaskOperation/lpdc-spans`, whose input container holds
+the decisions. The text is the decision's `prov:value`: the operative part of the decision, with the text of its
+articles. The motivation (`besluit:motivering`) is not in it. A resource in the input container that is not a decision
+is skipped.
 
-The input itself is never changed. New entities can refer to existing entities related to the input (see
-`related_entities`), which are never changed either.
+## What it does
 
-Linking the entities to the same entities already in the triplestore (e.g. a decision harvested from another
-publication) is left to a separate reconciliation service.
+For each decision, an LLM finds the instance and the items the instance shape describes (e.g. its costs, its
+requirements) and the values of their properties. The service then:
 
-The task is `EntityExtractionTask` in [src/task/entity_extraction.py](src/task/entity_extraction.py); its
-segmentor is `LLMSegmentorWithShape` in [src/library/segmentors.py](src/library/segmentors.py).
+- locates every value verbatim in the text, as exact character offsets into the literal;
+- turns the answer into a candidate instance in memory and validates it against the shape. A passage it cannot locate
+  and a shape violation are both problems: the LLM gets them and tries again, at most three attempts in all, and the
+  answer with the fewest problems is used. The candidate is never written. A field can have several candidate
+  passages, so the minimum and maximum counts and one value per language (`sh:uniqueLang`) are not checked;
+- annotates each candidate span on the decision (see [Output](#output)).
+
+The decision itself is never changed. A decision that already has annotations of this service in the AI graph is
+passed forward without asking the LLM again; to process it again, delete those annotations.
+
+## Output
+
+One `oa:Annotation` per candidate span, written to the AI graph (`AI_GRAPH`) with `RelationExtractionAnnotation`
+of decide-ai-service-base:
+
+```turtle
+<annotation> a oa:Annotation ;
+    oa:motivatedBy oa:linking ;
+    oa:hasBody <statement> ;
+    oa:hasTarget <target> .
+<statement> a rdf:Statement ;
+    rdf:subject <decision> ;
+    rdf:predicate m8g:hasCost ;                         # the field the span is a candidate for
+    rdf:object "De retributie bedraagt 10 euro ..." .   # the span text
+<target> a oa:SpecificResource ;
+    oa:hasSource <decision> ;                           # the decision whose prov:value holds the span
+    oa:hasSelector [ a oa:TextPositionSelector ; oa:start 97 ; oa:end 192 ] .
+<task> a prov:Activity ; prov:generated <annotation> ; prov:wasAssociatedWith <agent of this service> .
+```
+
+The predicate is the field:
+
+- a value of the instance (a structure no relation of the shape refers to) is a candidate for its property, e.g.
+  `dct:title`, `dct:description`, `lpdcExt:exception`, `schema:startDate`;
+- a nested item (a cost, requirement, evidence, procedure, financial advantage, website, contact point, address or
+  legal resource) is, as a whole, a candidate for the relation that refers to it, e.g. `m8g:hasCost`,
+  `ps:hasRequirement`, `m8g:hasSupportingEvidence`, `cpsv:follows`. If the user accepts it, the whole passage becomes
+  the description of that item. It is not split further into the item's own title and description;
+- a code list or organisation field (e.g. `lpdcExt:targetAudience`, `m8g:hasCompetentAuthority`) is a candidate for
+  the passage that mentions it; it is not mapped to a concept.
+
+The offsets refer to the `prov:value` literal. Which text predicate of the source they refer to is not recorded:
+with only `prov:value` in scope that is implicit.
+
+The task is `SpanExtractionTask` in [src/task/span_extraction.py](src/task/span_extraction.py); its segmentor is
+`LLMSegmentorWithShape` in [src/library/segmentors.py](src/library/segmentors.py).
 
 ## Requirements
 
 - Docker and Docker Compose
-- The app-decide stack (triplestore, delta-notifier, job-controller, annotation-job-splitter), whose Docker network
-  `app-decide_default` the service joins
+- A stack with the triplestore and a delta-notifier that calls `POST /delta` when tasks are scheduled; locally the
+  LPDC stack (app-lpdc-digitaal-loket), whose Docker network `app-lpdc-digitaal-loket_default` the service joins
 - An API key for the configured LLM provider
 
 ## Quick start
@@ -51,14 +92,22 @@ are scheduled.
 
 - `POST /delta` - Receive delta notifications for task processing
 - `GET /task/operations` - List available task operations
-- `POST /test/job` - **Development only** (`MODE=development`). Inserts a `shape-ner` job with a SHACL target shape and a scheduled `singleton-job` task, so the job-controller and annotation-job-splitter create the `shape-ner` tasks. Body: either `target_nodes` (expression URIs), or `target_class` together with `target_graph`:
+- `POST /test/job` - **Development only** (`MODE=development`). Inserts a busy job with one scheduled `lpdc-spans`
+  task, whose input container holds the given decisions. Body: `target_nodes`, the decision URIs:
   ```bash
   curl -X POST localhost:8086/test/job -H 'Content-Type: application/json' \
-    -d '{"target_nodes": ["http://data.lblod.info/id/expressions/<uuid>"]}'
+    -d '{"target_nodes": ["http://data.lblod.info/id/besluiten/<uuid>"]}'
   ```
-
-An input that already has annotations of this service in the AI graph is passed forward without segmenting it again;
-to segment it again, delete those annotations.
+  The decisions and their `prov:value` must be in the triplestore. Follow the task's `adms:status` in the jobs graph,
+  and find the annotations in the AI graph:
+  ```sparql
+  PREFIX oa: <http://www.w3.org/ns/oa#>
+  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+  SELECT ?field ?start ?end ?text WHERE {
+    ?annotation oa:hasBody [ rdf:subject <decision> ; rdf:predicate ?field ; rdf:object ?text ] ;
+                oa:hasTarget/oa:hasSelector [ oa:start ?start ; oa:end ?end ] .
+  } ORDER BY ?start
+  ```
 
 ## Configuration
 
@@ -80,21 +129,21 @@ descriptive error. Secrets go in environment variables, with `__` as the nested 
 
 ### `segmentation.targets`
 
-The use cases, by name, after the targets of the
-[annotation-review-service](https://github.com/lblod/annotation-review-service/blob/master/config/config.ts). For each
-resource in a task's input container, the service tries the targets in order: the first whose `target_filter`
-matches the resource decides how it is segmented. A resource no target matches is skipped.
+One target, `lpdc-instance`: which resources are decisions, where their text is, and the shape and worked example
+for the prompt.
 
 ```json
 "targets": {
-  "uittreksel": {
-    "label": "Uittreksel van besluit",
-    "prefixes": "PREFIX eli: <http://data.europa.eu/eli/ontology#>",
-    "target_filter": "?target a eli:Expression .",
-    "text_predicate": "https://data.europarl.europa.eu/def/epvoc#expressionContent",
-    "shape_path": "/config/shapes/notulen-shape.ttl",
-    "node_shapes": ["https://data.vlaanderen.be/shacl/besluit-publicatie#BesluitShape", "..."],
-    ...
+  "lpdc-instance": {
+    "uri": "http://lblod.data.gift/id/shape-ner/configs/lpdc-instance",
+    "label": "LPDC public service instance fields in a decision",
+    "prefixes": "PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>",
+    "target_filter": "{ ?target a besluit:Besluit . } UNION { ?target a besluit:Artikel . }",
+    "text_predicate": "http://www.w3.org/ns/prov#value",
+    "shape_path": "/config/shapes/instantie-shape.ttl",
+    "example_text_path": "/config/examples/lpdc-lievegem-example.txt",
+    "example_answer_path": "/config/examples/lpdc-lievegem-example.json",
+    "placeholders": true
   }
 }
 ```
@@ -105,18 +154,13 @@ Relative paths are resolved against the project root. The shapes and examples ar
 |---|---|
 | `uri` | URI identifying the target, e.g. for a test case to name it (`test:config`) |
 | `label` | Human-readable name of the target |
-| `prefixes` | `PREFIX` declarations used by `target_filter` and `related_entities` |
-| `target_filter` | SPARQL graph pattern on `?target`, the resource; the target applies when it matches. It runs without `GRAPH`, so it matches in any graph |
-| `related_entities` | SPARQL graph pattern binding `?entity` from `?target`: existing entities related to the resource (e.g. the session of a decision). They are listed in the prompt, and the new entities can refer to them through a relation, when they are an instance of the class the relation needs. They are never changed. Leave it out for none |
-| `shape_path` | SHACL shape (Turtle) describing what to segment |
-| `node_shapes` | Node shapes of the shape to segment; empty for all |
-| `html_example_path` | Example HTML document whose element ids match the shape's usage notes; it gives the examples in the prompt. Leave it out for no examples |
-| `ontologies` | Vocabularies whose `rdfs:subClassOf` hierarchy decides which classes an entity is an instance of, e.g. whether an existing entity fits a relation |
-| `usage_note_predicate` | Property of the shape's node and property shapes holding the id of their example element; without it, there are no examples |
-| `text_predicate` | Property of the resource holding the text to segment, in any graph |
-| `numbered_parts` | `true` when the occurrences of a structure are numbered, with numbered sub-parts (`Artikel 1.1` under `Artikel 1`). The prompt then tells the LLM that a sub-part belongs to its part, and when the LLM returns a sub-part, or an occurrence without a number after a numbered one, anyway, it is merged into the occurrence before it. Default `false` |
-| `prompt_rules` | Rules on how the target's documents are divided, added to the prompt's rules on spans. The `uittreksel` target has one: an occurrence is never split at a heading |
-| `placeholders` | `true` to let a relation to a class that no node shape in scope is of (e.g. the minutes of a session, a `foaf:Document`) be given as the passage that mentions what it refers to. That passage becomes a new entity of the relation's `sh:class`, one per distinct passage, with no properties of its own, annotated on the input like the other entities. Default `false` |
+| `prefixes` | `PREFIX` declarations used by `target_filter` |
+| `target_filter` | SPARQL graph pattern on `?target`, the resource in the input container: it is processed when it is a `besluit:Besluit` or `besluit:Artikel`. It runs without `GRAPH`, so it matches in any graph |
+| `shape_path` | The LPDC instance shape (Turtle), all its node shapes |
+| `example_text_path` | Text of the worked example, a Lievegem decision, shown numbered in the prompt together with the answer in `example_answer_path`. Leave it out for no worked example |
+| `example_answer_path` | The expected JSON answer for the text in `example_text_path`, with the structure and property keys of the prompt: they change with the shape |
+| `text_predicate` | Property of the decision holding its text, `prov:value`, in any graph |
+| `placeholders` | `true`: a relation to a code list concept or an organisation (e.g. the target audience, the competent authority) is given as the passage that mentions it, which is the candidate span for the relation. With `false`, the prompt says to leave such relations out. Default `false` |
 
 ## Tests
 
@@ -129,7 +173,8 @@ case, see [tests/cases/README.md](tests/cases/README.md).
 
 ## Deployment
 
-- **Network**: ensure the `app-decide_default` network exists, or update the network name in `docker-compose.yaml`.
+- **Network**: ensure the `app-lpdc-digitaal-loket_default` network exists, or update the network name in
+  `docker-compose.yaml`.
 - **Ports**: the service runs on port 80 internally. For production, expose it via the dispatcher instead of opening
   ports directly.
 - **Volumes**: the `config/` folder (`config.json`, `shapes/` and `examples/`) is mounted read-only at `/config`.

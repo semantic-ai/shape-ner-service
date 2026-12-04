@@ -64,8 +64,8 @@ class LLMAnalyzer:
         expected_schema: Dict[str, Any],
         text_limit: Optional[int] = 8000,
     ) -> Dict[str, Any]:
-        # text_limit=None sends the text as it is: the caller has already truncated it exactly where the offsets it
-        # resolves later refer to (e.g. the segmentor's numbered document, cut at a line boundary)
+        # text_limit=None sends the text as it is, e.g. the segmentor's numbered document, whose offsets it resolves
+        # later
         user_prompt = user_prompt_template.format(text=text[:text_limit])
 
         messages = [

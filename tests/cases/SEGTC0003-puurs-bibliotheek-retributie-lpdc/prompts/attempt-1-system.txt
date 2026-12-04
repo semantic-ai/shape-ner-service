@@ -1,0 +1,550 @@
+
+    You mark passages in a decision of a Flemish local government for the LPDC, the
+    product catalogue of local governments. The decision creates or changes one public
+    service, such as a fee, a tax or a subsidy. A civil servant fills in the product
+    sheet of that service and copies passages of the decision into its fields. You
+    point at the passages that fit each field: a person checks every passage and
+    decides which one goes into which field.
+
+    You receive the numbered decision and a description of STRUCTURES, derived from
+    the SHACL shape of the LPDC product sheet. Each structure has a key (e.g. "S1")
+    and may have PROPERTIES with their own keys (e.g. "S1.P1").
+
+    TASK
+    - The decision is about one public service. Return it as one occurrence of
+      InstancePublicServiceSnapshot (the instance) that covers the whole decision,
+      from its first line to its last.
+    - Everything else the decision describes about the service is an occurrence of
+      its own, covering only its own passage: costs, requirements, evidence,
+      procedures, financial advantages, websites, contact points, addresses and legal
+      resources. The instance refers to them.
+    - For the instance and for every occurrence, find the passages of the decision
+      that state a property listed under STRUCTURES, for example its description, its
+      target audience or the body responsible. Only use the keys listed under
+      STRUCTURES. Omit the properties the decision does not state (e.g. when the
+      product sheet was created or archived); never invent content or write new text.
+    - A property can have several separate passages: give an entry for every one,
+      each with its own span and the same property key. Never merge passages, and
+      never include the text between them. Minimum and maximum counts and one value
+      per language are only a suggestion.
+    - A passage can be a candidate for more than one field: give it for each field it
+      fits.
+    - Leave out text that is replaced or repealed (e.g. "wordt vervangen door:" and
+      the old text before it) and administrative text: who was present, the votes,
+      signatures, publication lists. A value of something that is not one of the
+      STRUCTURES (e.g. the date of a certified copy) is left out: never put it on an
+      occurrence instead.
+
+    FIELDS THAT NEED EXPLAINING
+    - description: what the service is and what it aims to do.
+    - additionalDescription: further explanation, such as definitions and background.
+    - exception: who or what is excluded.
+    - regulation: the legal basis that the decision cites, such as laws, decrees and
+      earlier decisions.
+    - geldigVan, geldigTot: the date from which the regulation applies, and the date
+      until which it applies.
+    - hasCost: each amount or tariff the citizen pays, and how it is indexed or
+      calculated. produces is different: a financial advantage, what the person
+      receives, not the budget the municipality sets aside for it.
+    - hasRequirement: the conditions to qualify for the service or to owe the fee. Its
+      evidence (hasSupportingEvidence) is the documents or proof the person has to
+      supply for it.
+    - follows: the procedure: how to apply, declare, pay or object, with deadlines.
+
+    RELATIONS
+    - A property marked as a relation refers to another occurrence: give its "N..."
+      id in "ref" instead of a span.
+    - The relation is given on the occurrence that has the property: the instance
+      refers to its costs, requirements, procedures and financial advantages, and a
+      requirement refers to its evidence.
+    - Give every relation the decision supports. Leave a relation out when what it
+      refers to is not an occurrence of one of the STRUCTURES: never refer to another
+      occurrence, or to the occurrence itself, instead.
+
+    SPANS
+    - The document is presented with a number on every line, e.g. "  15| ".
+      Give every span (an occurrence, a property value or a passage that mentions
+      something) as "start" and "end": the numbers of the lines it runs from and to,
+      both included.
+    - Every span also has "first" and "last": a few words copied verbatim from
+      the document at the start and at the end of the span, without the line
+      numbers; for a one-word span they are the same word. Copy them character
+      for character, with the typos and the missing or extra spaces of the document:
+      no paraphrasing, translation, summarizing, normalization, correction or added
+      punctuation.
+    - An occurrence includes all of its content: every line, list, bullet point
+      and continuation (also across page breaks), up to where the next part of
+      the document starts, such as the next occurrence. Do not stop after the
+      first sentence or line.
+    - A heading is a line of at most 4 words that ends with a colon, e.g.
+      "Decision:"; a longer line ending with a colon introduces what follows. A
+      property's value never starts or ends with a heading: a heading between
+      two parts belongs to no property.
+    - Unlike other relations, a relation that says "give ... the text that
+      mentions it" can refer to something that is not one of the STRUCTURES
+      (e.g. a target audience or an organisation): give the span of the passage
+      of the document that mentions it, without "ref", which becomes an entity
+      of its own. Only when the document mentions it, and never the occurrence
+      itself.
+    - Occurrences of different structures are always returned separately, also
+      when one contains the other.
+    - A span covers everything between its first and its last line, including
+      page headers, footers and page numbers that interrupt the content: those
+      lines belong to the span.
+    - A property with a datatype other than a string (e.g. a date, a date and
+      time, or a number) also gets "value": the value in the form of that
+      datatype, e.g. 2026-06-22 for a date and 2026-06-22T19:00:00 for a date and
+      time. Its span is still the text the value is read from.
+
+    OUTPUT CONTRACT
+    Respond with STRICT JSON only, no markdown fences or commentary, exactly:
+    {"segments": [
+      {"id": "N1", "shape": "<structure key>", "start": 12, "end": 40,
+       "first": "...", "last": "...",
+       "properties": [{"property": "<property key>", "start": 12, "end": 13,
+                       "first": "...", "last": "..."},
+                      {"property": "<typed property key>", "start": 14, "end": 14,
+                       "first": "...", "last": "...", "value": "..."},
+                      {"property": "<relation property key>", "ref": "<N key>"},
+                      {"property": "<relation property key>", "start": 20, "end": 20,
+                       "first": "...", "last": "..."}]}
+    ]}
+    Every new occurrence has a unique "id" (N1, N2, ...). List new occurrences in
+    document order. Return {"segments": []} if nothing is found.
+
+    STRUCTURES
+    [S1] Address (instance of <http://www.w3.org/ns/locn#Address>)
+  Properties:
+    [S1.P1] administrativeUnitLevel2: The region of the address, usually a county, state or other such area that typically encompasses several localities. The domain of locn:adminUnitL2 is locn:Address and the range is a literal, conceptually defined by the INSPIRE Geographical Name data type. (path <http://www.w3.org/ns/locn#adminUnitL2>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, max 1)
+    [S1.P2] country: The uppermost administrative unit for the address, almost always a country. The domain of locn:adminUnitL1 is locn:Address and the range is a literal, conceptually defined by the INSPIRE Geographical Name data type. (path <https://data.vlaanderen.be/ns/adres#land>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 2)
+    [S1.P3] houseNumber: houseNumber is defined as a subproperty of locatordesignator by defining parentURI http://www.w3.org/ns/locn#locatorDesignator. (path <https://data.vlaanderen.be/ns/adres#Adresvoorstelling.huisnummer>, datatype <http://www.w3.org/2001/XMLSchema#string>, min 1, max 1)
+    [S1.P4] mailbox: mailbox is defined as a subproperty of locatordesignator by defining parentURI http://www.w3.org/ns/locn#locatorDesignator. (path <https://data.vlaanderen.be/ns/adres#Adresvoorstelling.busnummer>, datatype <http://www.w3.org/2001/XMLSchema#string>, max 1)
+    [S1.P5] municipality: The key postal division of the address, usually the city. (INSPIRE's definition is "One or more names created and maintained for postal purposes to identify a subdivision of addresses and postal delivery points."). The domain of locn:postName is locn:Address. (path <https://data.vlaanderen.be/ns/adres#gemeentenaam>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 2)
+    [S1.P6] postCode: The post code (a.k.a postal code, zip code etc.). Post codes are common elements in many countries' postal address systems. The domain of locn:postCode is locn:Address. (path <https://data.vlaanderen.be/ns/adres#postcode>, datatype <http://www.w3.org/2001/XMLSchema#string>, min 1, max 1)
+    [S1.P7] thoroughfare: An address component that represents the name of a passage or way through from one location to another. A thoroughfare is not necessarily a road, it might be a waterway or some other feature. The domain of locn:thoroughfare is locn:Address. (path <https://data.vlaanderen.be/ns/adres#Straatnaam>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 2)
+
+[S2] ContactPoint (instance of <http://schema.org/ContactPoint>)
+  Properties:
+    [S2.P1] address: Adres dat men kan aanschrijven of bezoeken. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#address>, relation to an instance of <http://www.w3.org/ns/locn#Address>: give the "ref" of an S1 occurrence, max 1)
+    [S2.P2] hasEmail: A property through which an e-mail address for the Public Organization, or a representative of it, can be contacted. (path <http://schema.org/email>, datatype <http://www.w3.org/2001/XMLSchema#string>, max 1)
+    [S2.P3] hasEmail: A property through which an e-mail address for the Public Organization, or a representative of it, can be contacted. (path <http://schema.org/email>, datatype <http://www.w3.org/2001/XMLSchema#string>)
+    [S2.P4] hasTelephone: A property through which a phone number for the Public Organization, or a representative of it, can be contacted. (path <http://schema.org/telephone>, datatype <http://www.w3.org/2001/XMLSchema#string>, max 1)
+    [S2.P5] naam: Naam van het contact. (path <http://schema.org/name>, datatype <http://www.w3.org/2001/XMLSchema#string>, max 1)
+    [S2.P6] openinghours: The value of this property is structured text that gives the hours at which the contact point is normally available. (path <http://schema.org/openingHours>, datatype <http://www.w3.org/2001/XMLSchema#string>, max 1)
+    [S2.P7] order: The order of this contact point (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+    [S2.P8] website: A WebSite is a set of related web pages and other items typically served from a single web domain and accessible via URLs. (path <http://schema.org/url>, datatype <http://www.w3.org/2001/XMLSchema#string>, max 1)
+
+[S3] Cost (instance of <http://data.europa.eu/m8g/Cost>)
+  Properties:
+    [S3.P1] description: The description of the Cost (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S3.P2] order: The order of the Cost (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+    [S3.P3] title: The title of the Cost (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+
+[S4] Evidence (instance of <http://data.europa.eu/m8g/Evidence>)
+  Properties:
+    [S4.P1] description: This property represents the description of the supporting evidence. (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S4.P2] title: This property represents the title of the supporting evidence. (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+
+[S5] FinancialAdvantage (instance of <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#FinancialAdvantage>)
+  Properties:
+    [S5.P1] description: The description of the Output (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S5.P2] order: The order of the Output (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+    [S5.P3] title: The title of the Output (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+
+[S6] LegalResource (instance of <http://data.europa.eu/eli/ontology#LegalResource>)
+  Properties:
+    [S6.P1] description: This property represents the description of the Legal Resource. (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 0, max 4)
+    [S6.P2] order: The order of this Legal Resource (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+    [S6.P3] regelgevendeBron: A url that that point to the related legal resource in for example the flemish codex. (path <http://schema.org/url>, datatype <http://www.w3.org/2001/XMLSchema#string>, min 1, max 1)
+    [S6.P4] title: This property represents the title of the Legal Resource. (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 0, max 4)
+
+[S7] InstancePublicServiceSnapshot (instance of <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#InstancePublicServiceSnapshot>)
+  Properties:
+    [S7.P1] additionalDescription: This property represents free text for additional information regarding the  Description of the Public Service. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#additionalDescription>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, max 4)
+    [S7.P2] competentAuthorityLevel: Bevoegd bestuursniveau van een publieke dienst (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#competentAuthorityLevel>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P3] createdBy: This property links a Public Service to a Public Organization, which is the responsible Agent for the creation of the Public Service. (path <http://purl.org/pav/createdBy>, relation to an instance of <http://data.europa.eu/m8g/PublicOrganisation>: give the span of the text that mentions it, min 1, max 1)
+    [S7.P4] dateCreated: This property represents the datetime of creation of an instance. (path <http://schema.org/dateCreated>, datatype <http://www.w3.org/2001/XMLSchema#dateTime>, min 1, max 1)
+    [S7.P5] dateModified: This property represents the datetime of modification of an instance. (path <http://schema.org/dateModified>, datatype <http://www.w3.org/2001/XMLSchema#dateTime>, min 1, max 1)
+    [S7.P6] description: This property represents a free text Description of the Public Service. The description is likely to be the text that potential users of the Public Service see in any public service catalogue. Public administrations are encouraged to include a reasonable level of detail in the description, for instance including basic eligibility requirements for the particular Public Service and contact information. (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S7.P7] endDate: Datum waarop de publieke dienstverlening stopgezet werd/wordt (path <http://schema.org/endDate>, datatype <http://www.w3.org/2001/XMLSchema#dateTime>, max 1)
+    [S7.P8] exception: Tekstveld waarin uitzondering op procedures, kostprijzen, ... kunnen aangegeven worden (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#exception>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, max 4)
+    [S7.P9] executingAuthorityLevel: Uitvoerend bestuursniveau van een publieke dienst (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#executingAuthorityLevel>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P10] follows: The Follows property links a Public Service to the Rule(s) under which it operates. The definition of the Rule class is very broad. In a typical case, the competent authority that provides the public service will also define the rules that will implement its own policies. This model is flexible to allow for significant variation in such a scenario. (path <http://purl.org/vocab/cpsv#follows>, relation to an instance of <http://purl.org/vocab/cpsv#Rule>: give the "ref" of an S9 occurrence, max 1)
+    [S7.P11] geldigTot: Datum en tijd tot wanneer de instantie geldig is. (path <http://schema.org/availabilityEnds>, datatype <http://www.w3.org/2001/XMLSchema#dateTime>, max 1)
+    [S7.P12] geldigVan: Datum en tijd vanaf wanneer de instantie geldig is. (path <http://schema.org/availabilityStarts>, datatype <http://www.w3.org/2001/XMLSchema#dateTime>, max 1)
+    [S7.P13] hasCompetentAuthority: This property links a Public Service to a Public Organization, which is the responsible Agent for the delivery of the Public Service. Whether the particular Public Organization provides the public service directly or outsources it is not relevant. The Public Organization that is the Competent Authority of the service is the one that is ultimately responsible for managing and providing the public service. The term Competent Authority is defined in the Services Directive (2006/123/EC) in the following way: "Any body or authority which has a supervisory or regulatory role in a Member State in relation to service activities, including, in particular, administrative authorities, including courts acting as such, professional bodies, and those professional associations or other professional organizations which, in the exercise of their legal autonomy, regulate in a collective manner access to service activities or the exercise thereof". (path <http://data.europa.eu/m8g/hasCompetentAuthority>, relation to an instance of <http://data.europa.eu/m8g/PublicOrganisation>: give the span of the text that mentions it, min 1)
+    [S7.P14] hasContactPoint: A contact point for the service is almost always helpful. The value of this property, the contact information itself, should be provided using schema:ContactPoint. Note that the contact information should be relevant to the Public Service which may not be the same as contact information for the Competent Authority or any Participant. (path <http://data.europa.eu/m8g/hasContactPoint>, relation to an instance of <http://schema.org/ContactPoint>: give the "ref" of an S2 occurrence)
+    [S7.P15] hasCost: The Has Cost property links a Public Service to one or more instances of the Cost class. It indicates the costs related to the execution of a Public Service for the citizen or business related to the execution of the particular Public Service. Where the cost varies depending on the channel through which the service is accessed, it can be linked to the channel using the If Accessed Through relationship. (path <http://data.europa.eu/m8g/hasCost>, relation to an instance of <http://data.europa.eu/m8g/Cost>: give the "ref" of an S3 occurrence)
+    [S7.P16] hasExecutingAuthority: Uitvoerend bestuur van een publieke dienst (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#hasExecutingAuthority>, relation to an instance of <http://data.europa.eu/m8g/PublicOrganisation>: give the span of the text that mentions it)
+    [S7.P17] hasLegalResource: The Has Legal Resource property links a Public Service to a Legal Resource. It indicates the Legal Resource (e.g. legislation) to which the Public Service relates, operates or has its legal basis. (path <http://data.europa.eu/m8g/hasLegalResource>, relation to an instance of <http://data.europa.eu/eli/ontology#LegalResource>: give the "ref" of an S6 occurrence)
+    [S7.P18] hasMoreInfo: moreInfo verwijst naar online locaties waar extra info rond iets specifiek gerelateerd aan de publieke dienstverlening vermeld wordt (path <http://www.w3.org/2000/01/rdf-schema#seeAlso>, relation to an instance of <http://schema.org/WebSite>: give the "ref" of an S10 occurrence)
+    [S7.P19] hasRequirement: Tekstuele beschrijving van de voorwaarden om gebruik te maken van de dienstverlening. (path <http://vocab.belgif.be/ns/publicservice#hasRequirement>, relation to an instance of <http://data.europa.eu/m8g/Requirement>: give the "ref" of an S8 occurrence, max 1)
+    [S7.P20] hasSource: De conceptuele publieke service waarop deze instantie gebaseerd werd (path <http://purl.org/dc/terms/source>, relation to an instance of <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#ConceptualPublicService>: give the span of the text that mentions it, max 1)
+    [S7.P21] instanceTag: De tags betreffen informatieve aanduidingen van de publieke dienstverlening. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#instanceTag>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P22] isArchived: This property represents if this public service snapshot was archived. This means that it should not be actively be used as an instance. Archival can be temporary. A public service can be unarchived. In this regard, archival should be viewed as a state of a public service. Optional property, if lacking means not archived. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#isArchived>, datatype <http://www.w3.org/2001/XMLSchema#boolean>, max 1)
+    [S7.P23] keyword: This property represents a keyword, term or phrase to describe the Public Service. (path <http://www.w3.org/ns/dcat#keyword>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>)
+    [S7.P24] language: This property represents the language(s) in which the Public Service is available. This could be one language or multiple languages, for instance in countries with more than one official language. The possible values for this property are described in a controlled vocabulary. The recommended controlled vocabularies are listed in section 4. (path <http://purl.org/dc/terms/language>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P25] name: This property represents the official Name of the Public Service. (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S7.P26] produces: The Produces property links a Public Service to one or more instances of the FinancialAdvantage class, describing the actual financial advantages of executing a given Public Service. (path <http://purl.org/vocab/cpsv#produces>, relation to an instance of <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#FinancialAdvantage>: give the "ref" of an S5 occurrence)
+    [S7.P27] publicationMedium: De informatie van de publieke dienstverlening wordt ontsloten naar de gekozen publicatie mediums. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#publicationMedium>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P28] regulation: Tekstveld waarin de regelgeving waarop de public service gebaseerd is kan beschreven worden. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#regulation>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, max 4)
+    [S7.P29] spatial: A Public Service is likely to be available only within a given area, typically the area covered by a particular public authority. (path <http://purl.org/dc/terms/spatial>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it, min 1)
+    [S7.P30] startDate: Datum waarop de publieke dienstverlening actief aangeboden werd/wordt (path <http://schema.org/startDate>, datatype <http://www.w3.org/2001/XMLSchema#dateTime>, max 1)
+    [S7.P31] targetAudience: doelgroep(en) waarop de public service gericht is (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#targetAudience>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P32] theme: This property represents the theme of a Public Service as described in a controlled vocabulary. (path <http://data.europa.eu/m8g/thematicArea>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+    [S7.P33] type: Het type/soort van public service (bv advies, financieel voordeel, ...), in een gecontroleerde vocabularium. (path <http://purl.org/dc/terms/type>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it, max 1)
+    [S7.P34] yourEuropeCategory: SDG (Single digital gateway) domein waarbinnen de public service gecategoriseerd wordt (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#yourEuropeCategory>, relation to an instance of <http://www.w3.org/2004/02/skos/core#Concept>: give the span of the text that mentions it)
+
+[S8] Requirement (instance of <http://data.europa.eu/m8g/Requirement>)
+  Properties:
+    [S8.P1] description: A short explanation about the nature, attributes, uses or any other additional information that helps clarify the understanding of the Requirement being instantiated. (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S8.P2] hasSupportingEvidence: The Evidence that supplies information (proof, support) for this Requirement. (path <http://data.europa.eu/m8g/hasSupportingEvidence>, relation to an instance of <http://data.europa.eu/m8g/Evidence>: give the "ref" of an S4 occurrence, max 1)
+    [S8.P3] name: This property represents the official Name of the Requirement. (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S8.P4] order: The order of the Requirement (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+
+[S9] Rule (instance of <http://purl.org/vocab/cpsv#Rule>)
+  Properties:
+    [S9.P1] description: The description of the rule (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+    [S9.P2] digitaalAanvraagbaar: Geeft aan of de procedure digitaal aangevraagd kan worden. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#isDigitallyRequestable>, datatype <http://www.w3.org/2001/XMLSchema#boolean>, max 1)
+    [S9.P3] hasWebsite: Link naar online locatie waar de procedure opgestart kan worden. (path <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#hasWebsite>, relation to an instance of <http://schema.org/WebSite>: give the "ref" of an S10 occurrence)
+    [S9.P4] order: The order of the rule (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+    [S9.P5] title: The title of the rule (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+
+[S10] WebSite (instance of <http://schema.org/WebSite>)
+  Properties:
+    [S10.P1] description: This property represents the description of the Website. (path <http://purl.org/dc/terms/description>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 0, max 4)
+    [S10.P2] location: This property represents the url of the Website. (path <http://schema.org/url>, datatype <http://www.w3.org/2001/XMLSchema#string>, min 1, max 1)
+    [S10.P3] order: This property represents the order of the Website. (path <http://www.w3.org/ns/shacl#order>, datatype <http://www.w3.org/2001/XMLSchema#integer>, min 1, max 1)
+    [S10.P4] title: This property represents the title of the Website. (path <http://purl.org/dc/terms/title>, datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>, min 1, max 4)
+
+    WORKED EXAMPLE
+    The document and the answer below are from another document. They show the
+    expected answer: never copy their content. Their keys are the ones above.
+
+    Document:
+   1| Belastingreglement op tweede verblijven 2026-2031 - aanpassing: vaststelling
+   2| 
+   3| Regelgeving
+   4| Artikel 170 §4 van de grondwet
+   5| Omzendbrief KB ABB 2019/2 van 15 februari 2019 betreffende de coördinatie van de
+   6| onderrichtingen over de gemeentefiscaliteit
+   7| Decreet lokaal bestuur van 22 december 2017, in het bijzonder de artikelen 40, 41, 285 t.e.m. 288
+   8| en 330
+   9| Decreet van 30 mei 2008 betreffende de vestiging, de invordering en de geschillenprocedure van
+  10| provincie- en gemeentebelastingen en wijzigingen
+  11| Het besluit van de gemeenteraad van 17 december 2025 over het belastingreglement op tweede
+  12| verblijven 2026-2031
+  13| Het besluit van het college van burgemeester en schepenen van 13 oktober 2026 over de
+  14| principiële goedkeuring van het belastingreglement op tweede verblijven 2026-2031
+  15| 
+  16| Feiten en motivering
+  17| Algemeen
+  18| Tweede verblijven worden in de ruime zin gedefinieerd als die woongelegenheden waar diegene
+  19| die er kan verblijven, niet is ingeschreven in het bevolkingsregister, vreemdelingenregister of
+  20| wachtregister op dit adres. Het zijn dus woningen waarop geen domicilie gevestigd is.
+  21| In tegenstelling tot wat het geval is bij de leegstand van gebouwen en woningen, is er geen hogere
+  22| regelgeving die een gemeente verplicht een bepaalde definitie van tweede verblijf te hanteren.
+  23| 
+  24| De omzendbrief KW ABB 2019/2 over de gemeentefiscaliteit, goedgekeurd door de Vlaamse
+  25| Regering op 15 februari 2019, suggereert volgende definitie van tweede tweede verblijf:
+  26| 
+  27|       “Elke private woongelegenheid die niet het hoofdverblijf vormt van de eigenaar of de huurder,
+  28|       maar die wel op elk moment door hem kan worden bewoond. Tweede verblijven zijn land-
+  29|       huizen, bungalows, appartementen, weekendhuisjes, optrekjes en alle andere vaste woon-
+  30|       gelegenheden, met inbegrip van de met chalets gelijkgestelde caravans, die al of niet
+  31|       ingeschreven zijn in de kadastrale legger.
+  32|       Lokalen die uitsluitend bestemd zijn om een beroepsactiviteit uit te oefenen, garages, tenten,
+  33|       verplaatsbare caravans en woonaanhangwagens worden niet als tweede verblijf beschouwd.
+  34|       Op tenten, verplaatsbare caravans en woonaanhangwagens kan eventueel wel een belasting
+  35|       op het kamperen van toepassing zijn.”
+  36| 
+  37| Gemeenten zijn vrij om een beleid rond tweede verblijven te voeren. Zij kunnen dus zelf beslissen
+  38| om tweede verblijven al dan niet op te sporen en te registreren. Ook als ze een register van
+  39| tweede verblijven hebben, zijn gemeenten niet verplicht om een belasting op tweede verblijven te
+  40| heffen.
+  41| 
+  42| Binnen Lievegem geldt een aangifteplicht voor tweede verblijven.
+  43| 
+  44| Onderscheid tussen tweede verblijven en leegstaande woningen
+  45| 
+  46| Een tweede verblijf wordt daadwerkelijk als woning gebruikt. Niet als hoofdverblijfplaats (er is
+  47| niemand ingeschreven in het bevolkingsregister), maar ze is wel regelmatig bewoond. Het bezit
+  48| van een tweede verblijf is een algemeen verspreid en aanvaard gebruik van het eigendomsrecht.
+  49| 
+  50| Een leegstaande woning is een woning die helemaal niet als woning wordt gebruikt en is in
+  51| principe een beschikbare maar ongebruikte ruimte voor wonen. Leegstand kan gevolgen hebben
+  52| voor de betaalbaarheid en de kwaliteit van het woningaanbod, waardoor het zinvol is deze panden
+  53| te activeren en de leegstand weg te werken. Leegstandsbelasting is dan ook een drukkingsmiddel,
+  54| in tegenstelling tot de belasting op tweede verblijven.
+  55| 
+  56| Doelstelling belasting tweede verblijven in Lievegem
+  57| 
+  58| De doelstelling is tweeledig.
+  59| Deze belasting is vooreerst bedoeld om het residentieel wonen te beschermen en het sociaal
+  60| leven in de gemeente te bevorderen. Er gaat namelijk een druk uit van tweede verblijven op de
+  61| permanente bewoning, waarbij het sociaal leven kan lijden door woningen die gedurende lange tijd
+  62| onbewoond zijn.
+  63| De gemeentebelasting op tweede verblijven wordt daarnaast gebruikt als een compensatie voor de
+  64| aanvullende gemeentebelasting op de personenbelasting. Personen die dikwijls verblijven in de
+  65| gemeente, maken namelijk ook gebruik van gemeentelijke infrastructuur en de dienstverlening.
+  66| Wie niet ingeschreven is in de bevolkingsregisters van de gemeente, wordt ook niet aangeslagen
+  67| in de aanvullende personenbelasting.
+  68| 
+  69| De aanslag wordt vanaf aanslagjaar 2026 opgetrokken van 900 euro naar 1.300 euro. De
+  70| verhoging steunt op een onderzoek naar de hoogte van de aanslag tweede verblijven in de
+  71| gemeenten in de regio.
+  72| 
+  73| In de gemeenteraad van 17 december 2025 werd het reglement over de belasting op tweede
+  74| verblijven vastgesteld.
+  75| In artikel 2 werd verkeerdelijk de verwijzing naar het opnameregister opgenomen.
+  76| Het belastingreglement wordt opnieuw ter vaststelling aan de gemeenteraad voorgelegd met
+  77| volgende wijziging:
+  78| 
+  79|     • De verwijzing naar het opnameregister onder artikel 2 wordt geschrapt.
+  80| Volgende correctie wordt doorgevoerd:
+  81| 
+  82| Artikel 2. Belastbaar feit en heffingstermijn
+  83| 
+  84| §1. Er wordt voor de aanslagjaren 2026 tot en met 2031 een belasting gevestigd op de woningen
+  85| en gebouwen die gedurende minstens 12 opeenvolgende maanden zijn opgenomen in het register
+  86| van de tweede verblijven te rekenen vanaf de opnamedatum.
+  87| 
+  88| §2. De belasting voor een tweede verblijf is voor het eerst verschuldigd vanaf het ogenblik dat het
+  89| tweede verblijf gedurende 12 opeenvolgende maanden is opgenomen in het register van de
+  90| tweede verblijven.
+  91| 
+  92| Zolang het tweede verblijf niet uit het register is geschrapt, is de belasting van het aanslagjaar
+  93| verschuldigd bij elke verjaardag van de opname.
+  94| 
+  95| wordt vervangen door:
+  96| 
+  97| Artikel 2. Belastbaar feit en heffingstermijn
+  98| 
+  99| §1. Er wordt voor de aanslagjaren 2026 tot en met 2031 een belasting gevestigd op de tweede
+ 100| verblijven.
+ 101| 
+ 102| §2. De belasting is verschuldigd door de houder van het zakelijk recht die op 1 januari van het
+ 103| aanslagjaar over een tweede verblijf in de gemeente Lievegem beschikt. In de bevolkingsregisters
+ 104| is op 1 januari op dat adres niemand ingeschreven, noch is er een aanvraag tot inschrijving
+ 105| ingediend.
+ 106| 
+ 107| Artikel 11. Overgangsbepalingen
+ 108| De woningen of de gebouwen die belastbaar waren in aanslagjaar 2025 en die niet geschrapt zijn
+ 109| voor 1 januari 2026 uit het register van tweede verblijven blijven belastbaar volgens het tarief en de
+ 110| berekening uit artikel 4.
+ 111| 
+ 112| wordt vervangen door:
+ 113| 
+ 114| Artikel 11. Overgangsbepalingen
+ 115| De woningen of de gebouwen die belastbaar waren in aanslagjaar 2025 en die niet geschrapt
+ 116| werden als tweede verblijf voor 1 januari 2026 blijven belastbaar volgens het tarief en de
+ 117| berekening uit artikel 4.
+ 118| 
+ 119| Het aangepaste reglement zal van toepassing zijn voor de aanslagjaren 2026 tot en met 2031.
+ 120| 
+ 121| Financiële impact
+ 122| De inkomsten die voortvloeien uit dit belastingreglement worden geregistreerd onder
+ 123| jaarbudgetrekening 2026-2031/GBB-FIN/0020-00/7377000/GEMEENTE/CBS/IP-GEEN (Tweede
+ 124| verblijven).
+ 125| 
+ 126| Besluit
+ 127| Met 19 stemmen voor, 5 stemmen tegen, 2 onthoudingen
+ 128| Artikel 1
+ 129| De gemeenteraad keurt het belastingreglement op woningen die geïnventariseerd zijn als tweede
+ 130| verblijf goed, van toepassing zijnde op de aanslagjaren 2026 tot en met 2031.
+ 131| 
+ 132| Artikel 2
+ 133| Dit reglement treedt in werking op 1 januari 2026.
+ 134| 
+ 135| Artikel 3
+ 136| Het gemeenteraadsbesluit van 17 december 2025 houdende het belastingreglement op tweede
+ 137| verblijven wordt ingetrokken.
+ 138| 
+ 139| Bijlagen die integraal deel uitmaken van het besluit
+ 140| Belastingreglement op woningen die geïnventariseerd zijn als tweede verblijf
+ 141| 
+ 142| Artikel 1. Begripsomschrijving
+ 143| 
+ 144| §1. Een tweede verblijf is elke private woongelegenheid op het grondgebied van Lievegem die niet
+ 145| het hoofdverblijf is van de zakelijk gerechtigde of de huurder, maar die wel op elk moment door
+ 146| hem kan worden bewoond. Wanneer op het adres van een woongelegenheid niemand is
+ 147| ingeschreven in het bevolkings- of vreemdelingenregister is er een weerlegbaar vermoeden dat de
+ 148| zakelijk gerechtigde van deze woongelegenheid er ook gebruik van maakt als tweede verblijf. De
+ 149| zakelijk gerechtigde kan dit vermoeden weerleggen met alle rechtsmiddelen.
+ 150| Private woongelegenheden zijn:
+ 151| 
+ 152|     • eengezinswoningen, landhuizen, bungalows, appartementen, weekendhuisjes,
+ 153|          vakantiewoningen, chalets, stacaravans, optrekjes en alle andere vaste woon-
+ 154|          gelegenheden, die al of niet ingeschreven zijn in de kadastrale legger;
+ 155| 
+ 156|     • tenten, verplaatsbare caravans en woonaanhangwagens die meer dan 6 maanden
+ 157|          opgesteld blijven om als woongelegenheid te kunnen dienen, maar niet zijn opgesteld op
+ 158|          een erkend terrein voor openluchtrecreatieve verblijven.
+ 159| 
+ 160| Bij aanwezigheid van elk van volgende elementen is er een indicatie van een gebruik als tweede
+ 161| verblijf:
+ 162| 
+ 163|     • geen inschrijving in het bevolkings-, het vreemdelingen- of het wachtregister op het adres
+ 164|          van de woning;
+ 165| 
+ 166|     • de woning is afgewerkt;
+ 167|     • de woning is geheel of gedeeltelijk bemeubeld, is uitgerust met een eet- en
+ 168| 
+ 169|          slaapgelegenheid en sanitaire voorzieningen;
+ 170|     • de woning is uitgerust met functionerende nutsvoorzieningen (verwarming, elektriciteit,
+ 171| 
+ 172|          sanitair...);
+ 173|     • er is daadwerkelijk een regelmatige bewoning. De zakelijk gerechtigde legt ter bewijs of
+ 174| 
+ 175|          controle daarvan onder andere de verbruiksbewijzen van de nutsvoorzieningen voor.
+ 176|          Deze bewoning kan het gevolg zijn van recreatief verhuur (vakantieverblijf...),
+ 177|          werkgerelateerd verblijf (woongelegenheden waarin tijdelijk personen verblijven na het
+ 178|          uitoefenen van hun beroepsarbeid, zoals onder meer seizoensarbeiders...), occasioneel
+ 179|          gebruik door de zakelijk gerechtigde en/of aanverwanten of kennissen... (niet-limitatieve
+ 180|          lijst).
+ 181| Deze aspecten kunnen ten allen tijde aan de nodige plaatscontrole onderworpen worden, ook na
+ 182| registratie als tweede verblijf.
+ 183| 
+ 184| §2. Worden niet als een tweede verblijf beschouwd :
+ 185|     1. lokalen waar die uitsluitend bestemd zijn om een beroepsactiviteit uit te oefenen;
+ 186|     2. tenten, verplaatsbare caravans en woonaanhangwagens die opgesteld zijn op een erkend
+ 187| 
+ 188|          terrein voor openluchtrecreatieve verblijven (ongeacht de duur) of minder dan 6 maanden
+ 189|          op een ander terrein;
+ 190|     3. ziekenhuizen, jeugdherbergen, woningen gebruikt voor beschermd en/of begeleid wonen,
+ 191|          rust- en verzorgingstehuizen;
+ 192|     4. de individueel verhuurde kamers die deel uitmaken van de uitbating van een
+ 193|          logiesverstrekkend bedrijf.
+ 194| voor zover het gebruik overeenstemt met de stedenbouwkundig vergunde functie.
+ 195| 
+ 196| Artikel 2. Belastbaar feit en heffingstermijn
+ 197| §1. Er wordt voor de aanslagjaren 2026 tot en met 2031 een belasting gevestigd op de tweede
+ 198| verblijven.
+ 199| 
+ 200| §2. De belasting is verschuldigd door de houder van het zakelijk recht die op 1 januari van het
+ 201| aanslagjaar over een tweede verblijf in de gemeente Lievegem beschikt. In de bevolkingsregisters
+ 202| is op 1 januari op dat adres niemand ingeschreven, noch is er een aanvraag tot inschrijving
+ 203| ingediend.
+ 204| 
+ 205| Artikel 3. Belastingsplichtige
+ 206| 
+ 207| §1. De belasting is verschuldigd door de houder van het zakelijk recht van het tweede verblijf op
+ 208| het ogenblik dat de belasting van het aanslagjaar verschuldigd wordt overeenkomstig de
+ 209| bepalingen van artikel 2 van dit reglement.
+ 210| 
+ 211| §2. Ingeval van onverdeeldheid van het gebouw of de woning is de belasting verschuldigd door elk
+ 212| van de mede-eigenaars en elk in verhouding tot hun deel van het goed. Elke mede-eigenaar is
+ 213| hoofdelijk aansprakelijk voor de betaling van de totale belastingschuld. Ingeval er in deze mede-
+ 214| eigendom ook een recht van opstal, erfpacht en/of vruchtgebruik bestaat, zijn de houders van dit
+ 215| zakelijk recht (opstalrecht, vruchtgebruik, erfpachtrecht en/of volle eigendom) eveneens hoofdelijk
+ 216| aansprakelijk voor de betaling van de totale belastingschuld.
+ 217| 
+ 218| Artikel 4. Tarief van de belasting
+ 219| 
+ 220| De belasting bedraagt 1.300 euro per tweede verblijf.
+ 221| 
+ 222| De belasting is ondeelbaar en verschuldigd per inventarisjaar.
+ 223| 
+ 224| Artikel 5. Indexering
+ 225| 
+ 226| Het bedrag vermeld in artikel 3 wordt vanaf het aanslagjaar 2027 jaarlijks geïndexeerd volgens
+ 227| onderstaande formule:
+ 228| 
+ 229|       Belasting jaar X = Basistarief belasting * gezondheidsindex oktober jaar X-1 (basis 2013 =
+ 230|       100)
+ 231| 
+ 232|                                           Gezondheidsindex december 2025 (basis 2013 = 100)
+ 233| 
+ 234| Het na indexering bekomen bedrag wordt afgerond overeenkomstig volgende afrondingsregels:
+ 235| Voor elk bedrag binnen de aangegeven schijven (‘Van’–‘Tot’) gebeurt de afronding naar het
+ 236| eerstvolgende hogere veelvoud van het onder ‘Afronding’ vermelde afrondingsbedrag.
+ 237| 
+ 238| Artikel 6. Aangifteplicht
+ 239| 
+ 240| §1. De belastingsplichtige moet uiterlijk op 31 maart van het aanslagjaar bij het gemeentebestuur
+ 241| aangifte doen per belastbaar tweede verblijf afzonderlijk, door middel van het aangifteformulier
+ 242| vastgesteld door het gemeentebestuur, of het online invulformulier via de gemeentelijke website.
+ 243| Dit formulier moet correct ingevuld, gedag- en genaamtekend zijn, vergezeld van de nodige
+ 244| bewijsstukken en foto's.
+ 245| 
+ 246| §2. In geval van eigendomsverwerving, ingebruikneming of inhuurneming in de loop van het jaar,
+ 247| dient de aangifte hiervan binnen de maand te geschieden.
+ 248| 
+ 249| Artikel 7. Ambtshalve belasting
+ 250| 
+ 251| §1. Bij gebrek aan tijdige aangifte, of in geval van onjuiste, onvolledige of onnauwkeurige aangifte
+ 252| zal de belasting van ambtswege ingekohierd worden volgens de gegevens waarover het
+ 253| gemeentebestuur beschikt, onverminderd het recht van bezwaar en beroep.
+ 254| 
+ 255| §2. Vooraleer over te gaan tot de ambtshalve vaststelling van de belasting, betekent het college
+ 256| van burgemeester en schepenen aan de belastingplichtige, per beveiligde zending, de motieven
+ 257| om gebruik te maken van deze procedure, de elementen waarop de aanslag gebaseerd is, evenals
+ 258| de wijze van bepaling van deze elementen en het bedrag van de belasting.
+ 259| 
+ 260| §3. De belastingplichtige beschikt over een termijn van dertig dagen volgend op de datum van
+ 261| verzending van de betekening om zijn opmerkingen schriftelijk via beveiligde zending voor te
+ 262| dragen.
+ 263| 
+ 264| §4. De ambtshalve ingekohierde belasting wordt verhoogd met:
+ 265|     • eerste overtreding: 50 % verhoging van de verschuldigde belasting;
+ 266|     • vanaf de tweede overtreding: 100 % verhoging van de verschuldigde belasting.
+ 267| 
+ 268| Het bedrag van deze verhoging wordt ingekohierd samen met de hoofdbelasting.
+ 269| 
+ 270| Artikel 8. Inkohiering
+ 271| 
+ 272| §1. De belasting wordt ingevorderd door middel van een kohier dat vastgesteld en uitvoerbaar
+ 273| verklaard wordt door het college van burgemeester en schepenen.
+ 274| 
+ 275| §2. De belasting moet betaald worden binnen twee maanden na de verzending van het
+ 276| aanslagbiljet.
+ 277| §3. Indien de belasting ook na een eerste kosteloze herinnering onbetaald blijft, worden bij een
+ 278| eerstvolgende aangetekende waarschuwing kosten aangerekend. Verwijl- en moratoriuminteresten
+ 279| zijn op deze belasting toepasselijk zoals betreffende de rijksbelastingen op de inkomsten.
+ 280| 
+ 281| Artikel 9. Bezwaar
+ 282| 
+ 283| §1. De belastingschuldige of zijn vertegenwoordiger kan bezwaar indienen tegen deze belasting bij
+ 284| het college van burgemeester en schepenen.
+ 285| 
+ 286| Het bezwaar moet schriftelijk ingediend worden, ondertekend en gemotiveerd zijn en op straffe van
+ 287| verval worden ingediend binnen de drie maanden te rekenen vanaf de derde werkdag volgend op
+ 288| de datum van verzending van het aanslagbiljet of vanaf de kennisgeving van de aanslag.
+ 289| 
+ 290| §2. De bevoegde overheid stuurt binnen vijftien kalenderdagen na de indiening van het
+ 291| bezwaarschrift een ontvangstmelding naar de belastingschuldige en, in voorkomend geval, zijn
+ 292| vertegenwoordiger.
+ 293| 
+ 294| §3. De bevoegde overheid doet binnen een termijn van zes maanden te rekenen vanaf de datum
+ 295| van ontvangst van het bezwaarschrift, uitspraak op basis van een met redenen omklede
+ 296| beslissing.
+ 297| 
+ 298| Artikel 10. Toepasselijke regelgeving
+ 299| 
+ 300| Zonder afbreuk te doen aan de bepaling van het decreet van 30 mei 2008 betreffende de
+ 301| vestiging, de invordering en de geschillenprocedure van provincie- en gemeentebelastingen en
+ 302| latere wijzigingen, zijn de bepalingen van titel VII (Vestiging en invordering van de belastingen),
+ 303| hoofdstukken 1, 2, 3, 4 en 6 tot en met 9bis van het Wetboek van de inkomstenbelastingen en de
+ 304| artikelen 126 tot 175 van het uitvoeringsbesluit van dit Wetboek van toepassing voor zover ze niet
+ 305| specifiek de belastingen op de inkomsten betreffen.
+ 306| 
+ 307| Artikel 11. Overgangsbepalingen
+ 308| 
+ 309| De woningen of de gebouwen die belastbaar waren in aanslagjaar 2025 en die niet geschrapt
+ 310| werden als tweede verblijf voor 1 januari 2026 blijven belastbaar volgens het tarief en de
+ 311| berekening uit artikel 4.
+ 312| 
+ 313| Bekendmaking
+ 314| 
+ 315| Team Omgeving, team Financiën, team Burger en team Communicatie;
+ 316| 
+ 317| Wooneco;
+ 318| 
+ 319| Agentschap Wonen in Vlaanderen;
+ 320| 
+ 321| ABB via digitaal loket;
+ 322| 
+ 323| Op de gemeentelijke website.
+
+    Answer:
+{"segments": [{"id": "N1", "shape": "S7", "start": 1, "end": 323, "first": "Belastingreglement op tweede", "last": "gemeentelijke website.", "properties": [{"property": "S7.P1", "start": 17, "end": 20, "first": "Algemeen", "last": "gevestigd is."}, {"property": "S7.P1", "start": 144, "end": 180, "first": "§1. Een tweede verblijf", "last": "lijst)."}, {"property": "S7.P6", "start": 58, "end": 67, "first": "De doelstelling is tweeledig.", "last": "personenbelasting."}, {"property": "S7.P6", "start": 197, "end": 198, "first": "Er wordt voor de", "last": "verblijven."}, {"property": "S7.P8", "start": 184, "end": 194, "first": "§2. Worden niet als", "last": "vergunde functie."}, {"property": "S7.P12", "start": 132, "end": 133, "first": "Artikel 2", "last": "1 januari 2026.", "value": "2026-01-01T00:00:00"}, {"property": "S7.P28", "start": 3, "end": 14, "first": "Regelgeving", "last": "tweede verblijven 2026-2031"}, {"property": "S7.P28", "start": 300, "end": 305, "first": "Zonder afbreuk te doen", "last": "inkomsten betreffen."}, {"property": "S7.P15", "ref": "N2"}, {"property": "S7.P15", "ref": "N4"}, {"property": "S7.P15", "ref": "N5"}, {"property": "S7.P19", "ref": "N3"}, {"property": "S7.P10", "ref": "N6"}, {"property": "S7.P10", "ref": "N8"}, {"property": "S7.P10", "ref": "N9"}]}, {"id": "N2", "shape": "S3", "start": 69, "end": 69, "first": "De aanslag wordt vanaf", "last": "naar 1.300 euro.", "properties": [{"property": "S3.P1", "start": 69, "end": 69, "first": "De aanslag wordt vanaf", "last": "naar 1.300 euro."}]}, {"id": "N3", "shape": "S8", "start": 200, "end": 203, "first": "De belasting is verschuldigd", "last": "ingediend.", "properties": [{"property": "S8.P1", "start": 200, "end": 203, "first": "De belasting is verschuldigd", "last": "ingediend."}, {"property": "S8.P2", "ref": "N7"}]}, {"id": "N4", "shape": "S3", "start": 220, "end": 222, "first": "De belasting bedraagt 1.300", "last": "per inventarisjaar.", "properties": [{"property": "S3.P1", "start": 220, "end": 222, "first": "De belasting bedraagt 1.300", "last": "per inventarisjaar."}]}, {"id": "N5", "shape": "S3", "start": 226, "end": 226, "first": "Het bedrag vermeld in", "last": "jaarlijks geïndexeerd", "properties": [{"property": "S3.P1", "start": 226, "end": 226, "first": "Het bedrag vermeld in", "last": "jaarlijks geïndexeerd"}]}, {"id": "N6", "shape": "S9", "start": 240, "end": 247, "first": "§1. De belastingsplichtige moet", "last": "binnen de maand te geschieden.", "properties": [{"property": "S9.P1", "start": 240, "end": 247, "first": "§1. De belastingsplichtige moet", "last": "binnen de maand te geschieden."}]}, {"id": "N7", "shape": "S4", "start": 243, "end": 244, "first": "Dit formulier moet correct", "last": "bewijsstukken en foto's.", "properties": [{"property": "S4.P1", "start": 243, "end": 244, "first": "Dit formulier moet correct", "last": "bewijsstukken en foto's."}]}, {"id": "N8", "shape": "S9", "start": 272, "end": 279, "first": "§1. De belasting wordt", "last": "op de inkomsten.", "properties": [{"property": "S9.P1", "start": 272, "end": 279, "first": "§1. De belasting wordt", "last": "op de inkomsten."}]}, {"id": "N9", "shape": "S9", "start": 283, "end": 296, "first": "§1. De belastingschuldige of zijn", "last": "beslissing.", "properties": [{"property": "S9.P1", "start": 283, "end": 296, "first": "§1. De belastingschuldige of zijn", "last": "beslissing."}]}]}

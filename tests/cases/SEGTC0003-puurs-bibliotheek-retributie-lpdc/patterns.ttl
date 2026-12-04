@@ -1,0 +1,19 @@
+# Patterns the output of SEGTC0003 must match (see tests/support.py).
+@prefix test: <http://example.org/segmentation-test#> .
+@prefix lpdcExt: <https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#> .
+@prefix m8g: <http://data.europa.eu/m8g/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+
+[] a test:Case ;
+    test:config <http://lblod.data.gift/id/shape-ner/configs/lpdc-instance> ;
+    test:count [ test:class lpdcExt:InstancePublicServiceSnapshot ; test:number 1 ] .
+
+# The membership fees are a cost
+[] a rdf:Statement ;
+    rdf:predicate m8g:hasCost ;
+    rdf:object "12 euro"^^test:contains .
+
+# The fee for a duplicate library card is a cost
+[] a rdf:Statement ;
+    rdf:predicate m8g:hasCost ;
+    rdf:object "Duplicaat lenerspas"^^test:contains .

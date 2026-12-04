@@ -3,7 +3,7 @@ from threading import Lock
 from helpers import logger
 
 from src.airo import register_airo
-from src.task import EntityExtractionTask, EXTRACTOR_COMPONENT
+from src.task import SpanExtractionTask, SPAN_COMPONENT
 from decide_ai_service_base.util import fail_busy_and_scheduled_tasks, TaskProcessor, wait_for_triplestore, process_open_tasks, write_agent_info
 
 from decide_ai_service_base.schema import NotificationResponse, TaskOperationsResponse
@@ -24,7 +24,7 @@ _open_tasks_lock = Lock()
 async def startup_event():
     logger.info("Startup running in PID %s", os.getpid())
     wait_for_triplestore()
-    write_agent_info("http://lblod.data.gift/id/components/shape-ner/v1.0.0", EXTRACTOR_COMPONENT)
+    write_agent_info("http://lblod.data.gift/id/components/shape-ner/v1.0.0", SPAN_COMPONENT)
 
     fail_busy_and_scheduled_tasks()
     register_airo()

@@ -1,0 +1,196 @@
+@prefix besluit: <http://data.vlaanderen.be/ns/besluit#> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+<https://puurs-sint-amands-echo.cipalschaubroeck.be/id/besluiten/02f6e5f9-69a9-4d6c-a367-6936971227f2> a besluit:Besluit ;
+    eli:title "Tarieven retributiereglement voor gebruik van bibliotheek - Vaststelling" ;
+    prov:value """ 
+                                 
+                                    Besluit 
+                                    Enig artikel: Het college van burgemeester en schepenen stelt de tarieven van het retributiereglement voor het gebruik van de bibliotheek vast: 
+                                    Artikel 1: Opheffing 
+                                    Het besluit van het college van burgemeester en schepenen van 6 september 2021 van Puurs-Sint-Amands met betrekking tot de vaststelling van de tarieven voor het gebruik van de bibliotheek, wordt opgeheven met ingang van 1 januari 2026.  
+                                    Artikel 2: Tarieven  
+                                    Voor een termijn van 1 januari 2026 tot en met 31 december 2031 worden de retributies voor het gebruik van de bibliotheek als volgt vastgesteld:  
+                                    2.1.Lidmaatschap:  
+                                     
+                                         
+                                             
+                                                  
+                                                2026 
+                                                2027 
+                                                2028 
+                                                2029 
+                                                2030 
+                                                2031 
+                                             
+                                             
+                                                <18 jaar lidmaatschap 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                             
+                                             
+                                                18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties Puurs-Sint-Amands 
+                                                  12 euro 
+                                                   12 euro 
+                                                  12 euro 
+                                                  13 euro 
+                                                  13 euro 
+                                                  13 euro 
+                                             
+                                             
+                                                18+ lidmaatschap inwoner / instellingen -verenigingen - organisaties niet-Puurs-Sint-Amands  
+                                                  15 euro 
+                                                  15 euro 
+                                                  15 euro 
+                                                  16 euro 
+                                                  16 euro 
+                                                  16 euro 
+                                             
+                                             
+                                                18+ lidmaatschap met vrijetijdspas 
+                                                  10 euro 
+                                                  10 euro 
+                                                  10 euro 
+                                                  11 euro 
+                                                  11 euro 
+                                                  11 euro 
+                                             
+                                             
+                                                18+ lidmaatschap sociaal tarief/houder European Disability Card 
+                                                   6 euro 
+                                                   6 euro 
+                                                   6 euro 
+                                                  6,5 euro 
+                                                  6,5 euro 
+                                                  6,5 euro 
+                                             
+                                         
+                                     
+                                    2.2. Overige retributies: 
+                                     
+                                         
+                                             
+                                                 Duplicaat lenerspas  
+                                                 5 euro  
+                                             
+                                             
+                                                 EID (elektronische identiteitskaart) als lenerspas  
+                                                 gratis  
+                                             
+                                             
+                                                 Reserveringskosten materialen uit bibliotheek Puurs-Sint-Amands  
+                                                 1 euro  
+                                             
+                                             
+                                                 Reserveringskosten materialen uit een andere bibliotheek  
+                                                 5 euro  
+                                             
+                                             
+                                                 Vergoeding verloren en beschadigde materialen  
+                                                 Vervangwaarde van de materialen    
+                                             
+                                             
+                                                 Waarborg lidmaatschap tijdelijke woonplaats  
+                                                 35 euro  
+                                             
+                                             
+                                                 Printen en kopiëren A4  
+                                                  0,35 euro  
+                                             
+                                             
+                                                 Vervanging kaart e-boek  
+                                                 2,5 euro  
+                                             
+                                             
+                                                 Verkoop afgevoerde materialen – games  
+                                                 5 euro  
+                                             
+                                             
+                                                 Verkoop afgevoerde materialen – overige  
+                                                 1 euro  
+                                             
+                                             
+                                                 Verkoop afgevoerde materialen - overige - 20 stuks  
+                                                16 euro 
+                                             
+                                             
+                                                 Verkoop afgevoerde materialen - overige - 30 stuks  
+                                                24 euro 
+                                             
+                                             
+                                                Verkoop afgevoerde materialen - overige - 40 stuks 
+                                                32 euro 
+                                             
+                                             
+                                                 Verkoop afgevoerde materialen - overige - 50 stuks  
+                                                40 euro 
+                                             
+                                             
+                                                 Verkoop afgevoerd materialen – gadgets & bordspellen  
+                                                 Restwaarde van het materiaal  
+                                             
+                                         
+                                     
+                                    2.3. Telaatgelden: 
+                                    Vanuit de bibliotheek wordt onderstaande procedure doorlopen bij het overschrijden van de inleverdatum:  
+                                    
+                                         
+                                             
+                                             
+                                             
+                                         
+                                         
+                                             
+                                                  
+                                                  
+                                                2026 
+                                                2027 
+                                                2028 
+                                                2029 
+                                                2030 
+                                                2031 
+                                             
+                                             
+                                                1e herinnering 
+                                                Mail 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                             
+                                             
+                                                2e herinnering 
+                                                Mail of brief 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                                gratis 
+                                             
+                                             
+                                                3e herinnering + telaatgeld + blokkeren 
+                                                Brief 
+                                                10 euro 
+                                                10 euro 
+                                                10 euro 
+                                                11 euro 
+                                                11 euro 
+                                                11 euro 
+                                             
+                                         
+                                     
+                                    Artikel 3: Bekendmaking 
+                                    Deze beslissing wordt bekendgemaakt overeenkomstig de artikelen 285 t.e.m. 288 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen. 
+                                    De bekendmaking van dit reglement wordt aan de toezichthoudende overheid ter kennis gebracht overeenkomstig artikel 330 van het Decreet over het lokaal bestuur van 22 december 2017 en latere wijzigingen.  
+                                     
+                                 
+                            """ .
+

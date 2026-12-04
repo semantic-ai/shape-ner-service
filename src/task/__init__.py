@@ -1,1 +1,1 @@
-from .entity_extraction import EntityExtractionTask, EXTRACTOR_COMPONENT
+from .span_extraction import SpanExtractionTask, SPAN_COMPONENT
