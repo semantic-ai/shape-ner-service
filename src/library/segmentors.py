@@ -3,6 +3,7 @@ import json
 import uuid
 import textwrap
 import unicodedata
+import difflib
 from pathlib import Path
 from typing import Optional, Any, List, Dict
 from helpers import logger
@@ -482,8 +483,10 @@ class LLMSegmentorWithShape:
         # The anchor ends the span: its rightmost match in the line
         last_matches = list(self._pattern(last).finditer(source, last_lo, last_hi))
         # search() and finditer() report their matches at their absolute offsets in the source text
-        first_found = (first_match.start(), first_match.end()) if first_match else None
-        last_found = (last_matches[-1].start(), last_matches[-1].end()) if last_matches else None
+        first_found = (first_match.start(), first_match.end()) if first_match else \
+            self._fuzzy_anchor(first, source, first_lo, first_hi)
+        last_found = (last_matches[-1].start(), last_matches[-1].end()) if last_matches else \
+            self._fuzzy_anchor(last, source, last_lo, last_hi, rightmost=True)
         if first_found is None:
             return (f"{key}: the span does not start with {first!r}: line {first_line} of the range reads "
                     f"{' '.join(source[first_lo:first_hi].split())[:60]!r}")
@@ -514,6 +517,39 @@ class LLMSegmentorWithShape:
     # line breaks inconsistently), and a non-ASCII symbol matches any symbol
     def _pattern(self, found_text: str) -> re.Pattern:
         return re.compile(r"\s+".join(self._token_pattern(token) for token in found_text.split()))
+
+    # How similar an anchor must be to a passage to match it when it is not found exactly (e.g. the LLM corrected a
+    # typo, "Iinwoners", or split glued words, "hebbentegemoet")
+    FUZZY_THRESHOLD = 0.85
+
+    def _fuzzy_anchor(self, anchor: str, source: str, lo: int, hi: int,
+                      rightmost: bool = False) -> Optional[tuple[int, int]]:
+        """
+        The (start, end) offsets of the run of words in source[lo:hi] most similar to the anchor, compared without
+        whitespace and case, when at least FUZZY_THRESHOLD similar; None otherwise. A run has as many words as the
+        anchor, or one more or less. Among equally similar runs, the leftmost, or the rightmost.
+        """
+        def normalized(text: str) -> str:
+            return "".join(text.split()).casefold()
+
+        target = normalized(anchor)
+        words = [(m.start(), m.end()) for m in re.finditer(r"\S+", source[lo:hi])]
+        words = [(lo + start, lo + end) for start, end in words]
+        size = len(anchor.split())
+        best, best_ratio = None, 0.0
+        for length in (size - 1, size, size + 1):
+            if length < 1:
+                continue
+            for i in range(len(words) - length + 1):
+                start, end = words[i][0], words[i + length - 1][1]
+                ratio = difflib.SequenceMatcher(None, target, normalized(source[start:end])).ratio()
+                if ratio > best_ratio or (ratio == best_ratio and best and
+                                          (start > best[0] if rightmost else start < best[0])):
+                    best, best_ratio = (start, end), ratio
+        if best is None or best_ratio < self.FUZZY_THRESHOLD:
+            return None
+        logger.info(f"Anchor {anchor!r} not found verbatim, matched {source[best[0]:best[1]]!r} ({best_ratio:.2f})")
+        return best
 
     def _token_pattern(self, token: str) -> str:
         """Exact characters, except that a non-ASCII symbol (e.g. a bullet "•") matches any single symbol."""

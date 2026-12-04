@@ -60,6 +60,20 @@ def span(segmentor, index, first: str, last: str) -> dict:
     return {"start": line_of(start), "end": line_of(end - 1), "first": first, "last": last}
 
 
+# Resolving spans
+
+def test_an_anchor_with_a_corrected_typo_or_split_words_still_resolves(segmentor):
+    text = "Iinwoners die een premie hebbentegemoet gezien krijgen 50 euro.\nDe aanvraag gebeurt schriftelijk.\n"
+    index = segmentor._index_document(text)
+    # "Inwoners" corrects the typo, "hebben tegemoet" splits the glued words
+    start, end = segmentor._resolve_span(index, {"start": 1, "end": 1, "first": "Inwoners die",
+                                                 "last": "hebben tegemoet gezien"}, "N1")
+    assert text[start:end] == "Iinwoners die een premie hebbentegemoet gezien"
+    # An anchor that is not in the line at all is still a problem
+    found = segmentor._resolve_span(index, {"start": 2, "end": 2, "first": "Het college", "last": "schriftelijk."}, "N1")
+    assert isinstance(found, str) and "does not start with" in found
+
+
 # Candidate spans
 
 def segment(segmentor, class_uri, key: str, start: int, end: int, properties: list[dict]) -> dict:
