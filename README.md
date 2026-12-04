@@ -29,8 +29,8 @@ passed forward without asking the LLM again; to process it again, delete those a
 
 ## Output
 
-One `oa:Annotation` per candidate span, written to the AI graph (`AI_GRAPH`) with `RelationExtractionAnnotation`
-of decide-ai-service-base:
+One `oa:Annotation` per candidate span, written to the AI graph (`AI_GRAPH`) with a subclass of
+`RelationExtractionAnnotation` of decide-ai-service-base that adds `ext:propertyPathForText`:
 
 ```turtle
 <annotation> a oa:Annotation ;
@@ -42,7 +42,8 @@ of decide-ai-service-base:
     rdf:predicate m8g:hasCost ;                         # the field the span is a candidate for
     rdf:object "De retributie bedraagt 10 euro ..." .   # the span text
 <target> a oa:SpecificResource ;
-    oa:hasSource <decision> ;                           # the decision whose prov:value holds the span
+    oa:hasSource <decision> ;                           # the decision holding the span
+    ext:propertyPathForText prov:value ;                # the property of the decision whose text holds the span
     oa:hasSelector [ a oa:TextPositionSelector ; oa:start 97 ; oa:end 192 ] .
 <task> a prov:Activity ; prov:generated <annotation> ; prov:wasAssociatedWith <agent of this service> .
 ```
@@ -58,8 +59,8 @@ The predicate is the field:
 - a code list or organisation field (e.g. `lpdcExt:targetAudience`, `m8g:hasCompetentAuthority`) is a candidate for
   the passage that mentions it; it is not mapped to a concept.
 
-The offsets refer to the `prov:value` literal. Which text predicate of the source they refer to is not recorded:
-with only `prov:value` in scope that is implicit.
+The offsets refer to the literal of the property in `ext:propertyPathForText`. The service only reads `prov:value`
+for now, so that is always `prov:value`.
 
 The task is `SpanExtractionTask` in [src/task/span_extraction.py](src/task/span_extraction.py); its segmentor is
 `LLMSegmentorWithShape` in [src/library/segmentors.py](src/library/segmentors.py).

@@ -8,7 +8,7 @@ The shape comes from /config, so run it inside the service container:
 """
 import pytest
 from rdflib import Graph, Literal, Namespace, URIRef
-from rdflib.namespace import DCTERMS, RDF
+from rdflib.namespace import DCTERMS, PROV, RDF
 
 from tests.support import TaskStub, annotate, capture_llm_calls
 
@@ -18,6 +18,8 @@ M8G = Namespace("http://data.europa.eu/m8g/")
 CPSV = Namespace("http://purl.org/vocab/cpsv#")
 PS = Namespace("http://vocab.belgif.be/ns/publicservice#")
 LPDC = Namespace("https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#")
+ELI = Namespace("http://data.europa.eu/eli/ontology#")
+EXT = Namespace("http://mu.semte.ch/vocabularies/ext/")
 INSTANCE = "https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#InstancePublicServiceSnapshot"
 DECISION = "http://data.lblod.info/id/besluiten/test-1"
 
@@ -139,7 +141,8 @@ def test_a_nested_item_more_than_one_relation_can_refer_to_is_left_out_without_o
 
 def test_each_span_is_annotated_as_a_statement_on_the_decision():
     text = "Kost: 10 euro \"per uur\".\nNieuwe regel"
-    spans = [{"predicate": str(M8G.hasCost), "text": text, "start": 3, "end": 3 + len(text)}]
+    spans = [{"predicate": str(M8G.hasCost), "text": text, "start": 3, "end": 3 + len(text),
+              "text_predicate": str(PROV.value)}]
     annotations = annotate({"input": DECISION}, spans, TaskStub("http://example.org/task/1"))
 
     annotation = next(annotations.subjects(OA.motivatedBy, OA.linking))
@@ -153,6 +156,22 @@ def test_each_span_is_annotated_as_a_statement_on_the_decision():
     selector = annotations.value(target, OA.hasSelector)
     assert (int(annotations.value(selector, OA.start)), int(annotations.value(selector, OA.end))) == (3, 3 + len(text))
     assert (URIRef("http://example.org/task/1"), URIRef("http://www.w3.org/ns/prov#generated"), annotation) in annotations
+
+
+def test_each_annotation_names_the_property_its_offsets_are_in():
+    spans = [{"predicate": str(DCTERMS.description), "text": "Retributiereglement", "start": 0, "end": 19,
+              "text_predicate": str(PROV.value)},
+             {"predicate": str(M8G.hasCost), "text": "10 euro", "start": 5, "end": 12,
+              "text_predicate": str(ELI.title)}]
+    annotations = annotate({"input": DECISION}, spans, TaskStub("http://example.org/task/1"))
+
+    def text_predicate_of(field):
+        statement = next(annotations.subjects(RDF.predicate, field))
+        annotation = next(annotations.subjects(OA.hasBody, statement))
+        return annotations.value(annotations.value(annotation, OA.hasTarget), EXT.propertyPathForText)
+
+    assert text_predicate_of(DCTERMS.description) == PROV.value
+    assert text_predicate_of(M8G.hasCost) == ELI.title
 
 
 # Task flow
@@ -207,6 +226,7 @@ def test_the_task_annotates_new_inputs_and_passes_all_inputs_forward(segmentor, 
         (str(CPSV.follows), "Een aanvraag gebeurt via het \"e-loket\" van de gemeente, uiterlijk twee weken vooraf."),
     ]
     assert all(TEXT[span["start"]:span["end"]] == span["text"] for span in annotated[DECISION])
+    assert all(span["text_predicate"] == str(PROV.value) for span in annotated[DECISION])
     assert task.results_container_uris == [f"container of {DECISION}", f"container of {done}"]
 
 

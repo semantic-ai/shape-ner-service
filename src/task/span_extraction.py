@@ -34,8 +34,9 @@ def create_segmentor(target_name: str):
 
 def candidate_spans(segmentor, segments: list[dict]) -> list[dict]:
     """
-    The spans of a segmentation that are candidates for a field, as {'predicate', 'text', 'start', 'end'}, in document
-    order and each (predicate, start, end) once:
+    The spans of a segmentation that are candidates for a field, as {'predicate', 'text', 'start', 'end',
+    'text_predicate'} (the property of the input holding the text), in document order and each (predicate, start, end)
+    once:
     - a value of a root occurrence (one of a structure that no relation of the shape points to, e.g. the public
       service instance) is a candidate for its property, e.g. dct:description;
     - an occurrence or passage a relation refers to (e.g. a cost, a requirement, or the passage that mentions a
@@ -46,10 +47,12 @@ def candidate_spans(segmentor, segments: list[dict]) -> list[dict]:
     referable = {prop["class"] for definition in segmentor.definitions for prop in definition["properties"]
                  if prop["class"]}
     by_uri = {segment["uri"]: segment for segment in segments}
+    text_predicate = str(segmentor.text_predicate)
     spans: dict[tuple, dict] = {}
 
     def add(predicate: str, text: str, start: int, end: int) -> None:
-        spans.setdefault((predicate, start, end), {"predicate": predicate, "text": text, "start": start, "end": end})
+        spans.setdefault((predicate, start, end), {"predicate": predicate, "text": text, "start": start, "end": end,
+                                                   "text_predicate": text_predicate})
 
     referred = set()
     for segment in segments:
@@ -80,6 +83,19 @@ def candidate_spans(segmentor, segments: list[dict]) -> list[dict]:
                                f"{sorted(paths)}")
 
     return sorted(spans.values(), key=lambda span: (span["start"], -span["end"], span["predicate"]))
+
+
+class SpanAnnotation(RelationExtractionAnnotation):
+    """A RelationExtractionAnnotation whose target also names the property of the source its offsets are in."""
+
+    def __init__(self, *args, text_predicate: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.text_predicate = text_predicate
+
+    def _build_selector_parts(self, specific_resources_uri: str, uri: str):
+        selector_part, selector_filter = super()._build_selector_parts(specific_resources_uri, uri)
+        selector_part += f"\n{specific_resources_uri} ext:propertyPathForText {sparql_escape_uri(self.text_predicate)} ."
+        return selector_part, selector_filter
 
 
 class SpanExtractionTask(DecisionTask):
@@ -155,11 +171,11 @@ class SpanExtractionTask(DecisionTask):
     def annotate(self, resource: str, spans: list[dict]) -> list[str]:
         """
         Annotate each span on the resource whose text it was found in: an oa:Annotation (oa:linking) with as body the
-        rdf:Statement <resource> <field> "span text", and as target the resource with the span's position in its text.
-        Returns their URIs.
+        rdf:Statement <resource> <field> "span text", and as target the resource with the span's position in its text
+        and the property holding that text (ext:propertyPathForText). Returns their URIs.
         """
         return [
-            RelationExtractionAnnotation(
+            SpanAnnotation(
                 subject=resource,
                 predicate=sparql_escape_uri(span["predicate"]),
                 obj=sparql_escape_string(span["text"]),
@@ -169,6 +185,7 @@ class SpanExtractionTask(DecisionTask):
                 end=span["end"],
                 agent=get_agent_uri(SPAN_COMPONENT),
                 agent_type=AGENT_TYPES["ai_component"],
+                text_predicate=span["text_predicate"],
             ).add_to_triplestore_if_not_exists()
             for span in spans
         ]
