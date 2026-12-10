@@ -17,6 +17,17 @@
         "example_text_path": "/config/examples/lpdc-lievegem-example.txt",
         "example_answer_path": "/config/examples/lpdc-lievegem-example.json",
         "placeholders": true
+      },
+      "lpdc-source-document": {
+        "uri": "http://lblod.data.gift/id/shape-ner/configs/lpdc-source-document",
+        "label": "LPDC public service instance fields in an uploaded source document",
+        "prefixes": "PREFIX lpdc: <http://data.lblod.info/vocabularies/lpdc/>",
+        "target_filter": "?target a lpdc:SourceDocument .",
+        "text_predicate": "http://data.lblod.info/vocabularies/lpdc/extractedHtml",
+        "shape_path": "/config/shapes/instantie-shape.ttl",
+        "example_text_path": "/config/examples/lpdc-lievegem-example.txt",
+        "example_answer_path": "/config/examples/lpdc-lievegem-example.json",
+        "placeholders": true
       }
     }
   }

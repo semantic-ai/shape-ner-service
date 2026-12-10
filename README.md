@@ -1,16 +1,18 @@
 # Shape-ner-service for LPDC
 
-Finds the passages in an OSLO decision (`besluit:Besluit` or `besluit:Artikel`) that are candidates for the fields of
-an LPDC public service instance ([instantie shape](config/shapes/instantie-shape.ttl), all fields), and annotates them
-on the decision. The LPDC frontend highlights them, and the user decides whether to copy a passage into a field: the
-service itself creates no instance or other resource.
+Finds the passages in an OSLO decision (`besluit:Besluit` or `besluit:Artikel`) or an uploaded LPDC source document
+(`lpdc:SourceDocument`) that are candidates for the fields of an LPDC public service instance
+([instantie shape](config/shapes/instantie-shape.ttl), all fields), and annotates them on the decision or document.
+The LPDC frontend highlights them, and the user decides whether to copy a passage into a field: the service itself
+creates no instance or other resource.
 
 ## Input
 
 A task of operation `http://lblod.data.gift/id/jobs/concept/TaskOperation/lpdc-spans`, whose input container holds
-the decisions. The text is the decision's `prov:value`: the operative part of the decision, with the text of its
-articles. The motivation (`besluit:motivering`) is not in it. A resource in the input container that is not a decision
-is skipped.
+the decisions and source documents. The text of a decision is its `prov:value`: the operative part of the decision,
+with the text of its articles. The motivation (`besluit:motivering`) is not in it. The text of a source document is its
+`lpdc:extractedHtml`, the HTML that lpdc-document-to-html-service made of the uploaded file, one block element per
+line. A resource in the input container that is neither is skipped.
 
 A decision has one `prov:value` (besluit-publicatie). If it has several anyway, each is segmented and annotated with
 offsets into that value. A passage that several values have at the same offsets is annotated once.
@@ -62,8 +64,9 @@ The predicate is the field:
 - a code list or organisation field (e.g. `lpdcExt:targetAudience`, `m8g:hasCompetentAuthority`) is a candidate for
   the passage that mentions it; it is not mapped to a concept.
 
-The offsets refer to the literal of the property in `ext:propertyPathForText`. The service only reads `prov:value`
-for now, so that is always `prov:value`.
+The offsets refer to the literal of the property in `ext:propertyPathForText`: the target's `text_predicate`, so
+`prov:value` for a decision and `lpdc:extractedHtml` for a source document. In the HTML they are offsets into the
+markup, so a span over several paragraphs includes their tags.
 
 The task is `SpanExtractionTask` in [src/task/span_extraction.py](src/task/span_extraction.py); its segmentor is
 `LLMSegmentorWithShape` in [src/library/segmentors.py](src/library/segmentors.py).
@@ -97,12 +100,12 @@ are scheduled.
 - `POST /delta` - Receive delta notifications for task processing
 - `GET /task/operations` - List available task operations
 - `POST /test/job` - **Development only** (`MODE=development`). Inserts a busy job with one scheduled `lpdc-spans`
-  task, whose input container holds the given decisions. Body: `target_nodes`, the decision URIs:
+  task, whose input container holds the given decisions or source documents. Body: `target_nodes`, their URIs:
   ```bash
   curl -X POST localhost:8086/test/job -H 'Content-Type: application/json' \
     -d '{"target_nodes": ["http://data.lblod.info/id/besluiten/<uuid>"]}'
   ```
-  The decisions and their `prov:value` must be in the triplestore. Follow the task's `adms:status` in the jobs graph,
+  They and their text must be in the triplestore. Follow the task's `adms:status` in the jobs graph,
   and find the annotations in the AI graph:
   ```sparql
   PREFIX oa: <http://www.w3.org/ns/oa#>
@@ -133,8 +136,9 @@ descriptive error. Secrets go in environment variables, with `__` as the nested 
 
 ### `segmentation.targets`
 
-One target, `lpdc-instance`: which resources are decisions, where their text is, and the shape and worked example
-for the prompt.
+Two targets, `lpdc-instance` for decisions and `lpdc-source-document` for uploaded source documents: which resources
+they apply to, where their text is, and the shape and worked example for the prompt. An input gets the first target,
+in this order, whose `target_filter` matches it. Both use the same shape and worked example.
 
 ```json
 "targets": {
@@ -159,11 +163,11 @@ Relative paths are resolved against the project root. The shapes and examples ar
 | `uri` | URI identifying the target, e.g. for a test case to name it (`test:config`) |
 | `label` | Human-readable name of the target |
 | `prefixes` | `PREFIX` declarations used by `target_filter` |
-| `target_filter` | SPARQL graph pattern on `?target`, the resource in the input container: it is processed when it is a `besluit:Besluit` or `besluit:Artikel`. It runs without `GRAPH`, so it matches in any graph |
+| `target_filter` | SPARQL graph pattern on `?target`, the resource in the input container: it is processed with this target when it matches, e.g. a `besluit:Besluit` or `besluit:Artikel`. It runs without `GRAPH`, so it matches in any graph |
 | `shape_path` | The LPDC instance shape (Turtle), all its node shapes |
 | `example_text_path` | Text of the worked example, a Lievegem decision, shown numbered in the prompt together with the answer in `example_answer_path`. Leave it out for no worked example |
 | `example_answer_path` | The expected JSON answer for the text in `example_text_path`, with the structure and property keys of the prompt: they change with the shape |
-| `text_predicate` | Property of the decision holding its text, `prov:value`, in any graph |
+| `text_predicate` | Property of the input holding its text (`prov:value`, `lpdc:extractedHtml`), in any graph |
 | `placeholders` | `true`: a relation to a code list concept or an organisation (e.g. the target audience, the competent authority) is given as the passage that mentions it, which is the candidate span for the relation. With `false`, the prompt says to leave such relations out. Default `false` |
 
 ## Tests
