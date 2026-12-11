@@ -6,31 +6,66 @@ Finds the passages in an OSLO decision (`besluit:Besluit` or `besluit:Artikel`) 
 The LPDC frontend highlights them, and the user decides whether to copy a passage into a field: the service itself
 creates no instance or other resource.
 
-## Input
-
-A task of operation `http://lblod.data.gift/id/jobs/concept/TaskOperation/lpdc-spans`, whose input container holds
-the decisions and source documents. The text of a decision is its `prov:value`: the operative part of the decision,
-with the text of its articles. The motivation (`besluit:motivering`) is not in it. The text of a source document is its
-`lpdc:extractedHtml`, the HTML that lpdc-document-to-html-service made of the uploaded file, one block element per
-line. A resource in the input container that is neither is skipped.
-
-A decision has one `prov:value` (besluit-publicatie). If it has several anyway, each is segmented and annotated with
-offsets into that value. A passage that several values have at the same offsets is annotated once.
-
 ## What it does
 
-For each decision, an LLM finds the instance and the items the instance shape describes (e.g. its costs, its
+For each input, an LLM finds the instance and the items the instance shape describes (e.g. its costs, its
 requirements) and the values of their properties. The service then:
 
 - locates every value verbatim in the text, as exact character offsets into the literal;
 - turns the answer into a candidate instance in memory and validates it against the shape. A passage it cannot locate
   and a shape violation are both problems: the LLM gets them and tries again, at most three attempts in all, and the
-  answer with the fewest problems is used. The candidate is never written. A field can have several candidate
-  passages, so the minimum and maximum counts and one value per language (`sh:uniqueLang`) are not checked;
-- annotates each candidate span on the decision (see [Output](#output)).
+  answer with the fewest problems is used. The candidate instance is only used for this validation and is never
+  stored: only the annotations are. A field can have several candidate passages, so the minimum and maximum counts
+  and one value per language (`sh:uniqueLang`) are not checked;
+- annotates each candidate span on the input (see [Output](#output)).
 
-The decision itself is never changed. A decision that already has annotations of this service in the AI graph is
-passed forward without asking the LLM again; to process it again, delete those annotations.
+The input itself is never changed. An input that already has annotations of this service in the AI graph is passed
+forward without asking the LLM again; to process it again, delete those annotations.
+
+The task is `SpanExtractionTask` in [src/task/span_extraction.py](src/task/span_extraction.py); its segmentor is
+`LLMSegmentorWithShape` in [src/library/segmentors.py](src/library/segmentors.py).
+
+## Input
+
+A scheduled task with an input container. These are the triples the service reads, in its `JOB_GRAPH` and
+`DATA_CONTAINER_GRAPH`:
+
+```sparql
+PREFIX task: <http://redpencil.data.gift/vocabularies/tasks/>
+PREFIX adms: <http://www.w3.org/ns/adms#>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX nfo: <http://www.semanticdesktop.org/ontologies/2007/03/22/nfo#>
+
+INSERT DATA {
+  GRAPH <JOB_GRAPH> {
+    <task> a task:Task ;
+        dct:isPartOf <job> ;
+        adms:status <http://redpencil.data.gift/id/concept/JobStatus/scheduled> ;
+        task:operation <http://lblod.data.gift/id/jobs/concept/TaskOperation/lpdc-spans> ;
+        task:inputContainer <container> .
+  }
+  GRAPH <DATA_CONTAINER_GRAPH> {
+    <container> a nfo:DataContainer ;
+        task:hasResource <decision or source document> .   # one triple per input; several are allowed
+  }
+}
+```
+
+The rest (the `cogs:Job` itself, `mu:uuid`s, `dct:created`, the job's status and operation, `task:index`) is
+convention. `dct:isPartOf` is needed for the service to fail the task if it restarts while the task is busy. The service picks the task up when the delta-notifier calls
+`POST /delta`, and at startup. It never changes the job: the job's creator sets its status.
+
+The text of each input:
+
+- a decision (`besluit:Besluit` or `besluit:Artikel`): its `prov:value`, the operative part of the decision with the
+  text of its articles. The motivation (`besluit:motivering`) is not in it;
+- an uploaded source document (`lpdc:SourceDocument`): its `lpdc:extractedHtml`, the HTML that
+  lpdc-document-to-html-service made of the uploaded file, one block element per line.
+
+An input that is neither, or has no text, is skipped. If no matched input has text, the task fails.
+
+A decision has one `prov:value` (besluit-publicatie). If it has several anyway, each is segmented and annotated with
+offsets into that value. A passage that several values have at the same offsets is annotated once.
 
 ## Output
 
@@ -43,12 +78,12 @@ One `oa:Annotation` per candidate span, written to the AI graph (`AI_GRAPH`) wit
     oa:hasBody <statement> ;
     oa:hasTarget <target> .
 <statement> a rdf:Statement ;
-    rdf:subject <decision> ;
+    rdf:subject <input> ;
     rdf:predicate m8g:hasCost ;                         # the field the span is a candidate for
     rdf:object "De retributie bedraagt 10 euro ..." .   # the span text
 <target> a oa:SpecificResource ;
-    oa:hasSource <decision> ;                           # the decision holding the span
-    ext:propertyPathForText prov:value ;                # the property of the decision whose text holds the span
+    oa:hasSource <input> ;                              # the decision or source document holding the span
+    ext:propertyPathForText prov:value ;                # the property of the input whose text holds the span
     oa:hasSelector [ a oa:TextPositionSelector ; oa:start 97 ; oa:end 192 ] .
 <task> a prov:Activity ; prov:generated <annotation> ; prov:wasAssociatedWith <agent of this service> .
 ```
@@ -64,12 +99,36 @@ The predicate is the field:
 - a code list or organisation field (e.g. `lpdcExt:targetAudience`, `m8g:hasCompetentAuthority`) is a candidate for
   the passage that mentions it; it is not mapped to a concept.
 
-The offsets refer to the literal of the property in `ext:propertyPathForText`: the target's `text_predicate`, so
-`prov:value` for a decision and `lpdc:extractedHtml` for a source document. In the HTML they are offsets into the
-markup, so a span over several paragraphs includes their tags.
+The offsets refer to the literal named by `ext:propertyPathForText`. In the HTML they are offsets into the markup, so a
+span over several paragraphs includes their tags.
 
-The task is `SpanExtractionTask` in [src/task/span_extraction.py](src/task/span_extraction.py); its segmentor is
-`LLMSegmentorWithShape` in [src/library/segmentors.py](src/library/segmentors.py).
+The annotations of this service on an input (bind `?task` to keep one run). The agent is in `JOB_GRAPH` and the
+annotations in `AI_GRAPH`, so the query has no `GRAPH` clause:
+
+```sparql
+PREFIX oa: <http://www.w3.org/ns/oa#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
+
+SELECT ?field ?text ?textProperty ?start ?end WHERE {
+  ?annotation oa:hasBody [ rdf:subject <input> ; rdf:predicate ?field ; rdf:object ?text ] ;
+      oa:hasTarget [ ext:propertyPathForText ?textProperty ; oa:hasSelector [ oa:start ?start ; oa:end ?end ] ] .
+  ?task prov:generated ?annotation ;
+      prov:wasAssociatedWith ?agent .
+  ?agent prov:specializationOf <http://lblod.data.gift/id/components/span-extraction/v1.0.0> .
+} ORDER BY ?start ?end
+```
+
+The task also records its outcome:
+
+- **Status** (`JOB_GRAPH`): `adms:status` goes from `scheduled` to `busy` to `success` or `failed`. With the final
+  status it gets `ext:startedAt` and `ext:endedAt`.
+- **Results containers**: one `task:resultsContainer` (in `JOB_GRAPH`) per processed or already annotated input, a
+  `nfo:DataContainer` in `DATA_CONTAINER_GRAPH` whose `task:hasResource` is that input. A failed task keeps those of
+  the inputs it finished. A task whose inputs no target matches succeeds without any.
+- **Errors**: a failed task also gets a results container holding an `ext:ErrorMessage` with the error in
+  `dct:description` (link, container and message all in `DATA_CONTAINER_GRAPH`).
 
 ## Requirements
 
@@ -92,8 +151,7 @@ and start the service:
 docker compose up
 ```
 
-The service listens on host port 8086 (see `docker-compose.yaml`). The delta-notifier calls `POST /delta` when tasks
-are scheduled.
+The service listens on host port 8086 (see `docker-compose.yaml`).
 
 ## API endpoints
 
@@ -105,16 +163,7 @@ are scheduled.
   curl -X POST localhost:8086/test/job -H 'Content-Type: application/json' \
     -d '{"target_nodes": ["http://data.lblod.info/id/besluiten/<uuid>"]}'
   ```
-  They and their text must be in the triplestore. Follow the task's `adms:status` in the jobs graph,
-  and find the annotations in the AI graph:
-  ```sparql
-  PREFIX oa: <http://www.w3.org/ns/oa#>
-  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-  SELECT ?field ?start ?end ?text WHERE {
-    ?annotation oa:hasBody [ rdf:subject <decision> ; rdf:predicate ?field ; rdf:object ?text ] ;
-                oa:hasTarget/oa:hasSelector [ oa:start ?start ; oa:end ?end ] .
-  } ORDER BY ?start
-  ```
+  They and their text must be in the triplestore. Follow the task and find the annotations as in [Output](#output).
 
 ## Configuration
 
