@@ -11,8 +11,8 @@ To debug, start it under debugpy and attach with "Attach to pytest (Docker)" in 
 """
 import pytest
 from bs4 import BeautifulSoup
-from rdflib import Graph, Namespace, URIRef
-from rdflib.namespace import PROV, RDF, SH
+from rdflib import Graph, Literal, Namespace, URIRef
+from rdflib.namespace import PROV, RDF, RDFS, SH, SKOS
 
 from src.config import get_config
 from tests.support import case_folders, default_target
@@ -520,6 +520,62 @@ def test_entities_target_finds_standalone_entities_in_any_text():
     assert [segment["text"] for segment in segments] == ["Robin Gouwy"]
 
 
+def test_a_custom_shape_and_node_shape_selection_override_the_target():
+    # Interactive extraction can pass its own SHACL shape and select node shapes from it; without a selection, all
+    # node shapes in the custom shape are used
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    target = get_config().segmentation.targets["entities"]
+    shape = """
+        @prefix sh: <http://www.w3.org/ns/shacl#> .
+        <http://example.org/shape/PersonShape> a sh:NodeShape ;
+            sh:name "Persoon" ;
+            sh:targetClass <http://xmlns.com/foaf/0.1/Person> ;
+            sh:property [ sh:name "naam" ; sh:path <http://xmlns.com/foaf/0.1/name> ] .
+        <http://example.org/shape/OrganisationShape> a sh:NodeShape ;
+            sh:name "Organisatie" ;
+            sh:targetClass <http://www.w3.org/ns/org#Organization> .
+    """
+    selected = LLMSegmentorWithShape(target, provider="ollama", model_name="replay", shape=shape,
+                                     node_shapes=["http://example.org/shape/OrganisationShape"])
+    assert [definition["uri"] for definition in selected.definitions] == \
+        ["http://example.org/shape/OrganisationShape"]
+    assert selected.class_names == {"http://www.w3.org/ns/org#Organization": "Organisatie"}
+    everything = LLMSegmentorWithShape(target, provider="ollama", model_name="replay", shape=shape)
+    assert [definition["uri"] for definition in everything.definitions] == [
+        "http://example.org/shape/OrganisationShape", "http://example.org/shape/PersonShape"]
+    person = everything.definitions_by_class["http://xmlns.com/foaf/0.1/Person"]
+    assert [(prop["name"], prop["path"]) for prop in person["properties"]] == \
+        [("naam", "http://xmlns.com/foaf/0.1/name")]
+
+
+def test_explicit_related_entities_are_fetched_and_labelled():
+    # Interactive extraction lists the related entities by URI instead of querying them from a target resource
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    target = get_config().segmentation.targets["entities"]
+    person, organisation = "http://example.org/id/person", "http://example.org/id/organisation"
+    s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay",
+                              related_entity_uris=[person, organisation, person])
+    graph = Graph()
+    graph.add((URIRef(person), RDF.type, URIRef("http://xmlns.com/foaf/0.1/Person")))
+    graph.add((URIRef(person), RDFS.label, Literal("Zita")))
+    graph.add((URIRef(organisation), RDF.type, URIRef("http://www.w3.org/ns/org#Organization")))
+    graph.add((URIRef(organisation), SKOS.prefLabel, Literal("Alpha")))
+    fetched = []
+    s.fetch_entities = lambda uris: fetched.append(uris) or graph
+
+    context = s._build_context(None)
+
+    assert fetched == [[person, organisation]]
+    assert context["entities"] == {
+        "E1": {"uri": organisation, "label": "Alpha",
+               "types": {"http://www.w3.org/ns/org#Organization"}},
+        "E2": {"uri": person, "label": "Zita",
+               "types": {"http://xmlns.com/foaf/0.1/Person"}},
+    }
+
+
 def test_a_relation_says_what_it_can_refer_to_and_is_checked_on_it(offline_segmentor):
     # A relation says which structure in scope, or which existing entities, can be what it refers to; a ref to an
     # occurrence of another class, or to the occurrence itself, is a problem that says it again
@@ -547,3 +603,105 @@ def test_a_relation_says_what_it_can_refer_to_and_is_checked_on_it(offline_segme
            f"{artikel['key']} occurrence" in problems
     assert f"N2, property {has_part['key']}: N1 is not an instance of <{BESLUIT.Artikel}>; give the \"ref\" of an " \
            f"{artikel['key']} occurrence" in problems
+
+
+def test_context_entities_load_their_shapes_and_only_extend_the_prompt_when_given():
+    # Context entities are existing entities outside the text (e.g. the frontend-owned behandeling and its besluit):
+    # their node shapes give the relations from the context to the discovered entities, but they are not structures
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    target = get_config().segmentation.targets["entities"]
+    behandling = "http://example.org/id/behandeling/1"
+    besluit = "http://example.org/id/besluit/1"
+    entries = [
+        {"uri": behandling,
+         "shape": "https://data.vlaanderen.be/shacl/besluit-publicatie#BehandelingVanAgendapuntShape"},
+        {"uri": besluit,
+         "shape": "https://data.vlaanderen.be/shacl/besluit-publicatie#BesluitShape"},
+    ]
+    plain = LLMSegmentorWithShape(target, provider="ollama", model_name="replay")
+    s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay", context=entries)
+
+    assert [d["uri"] for d in s.definitions] == [d["uri"] for d in plain.definitions]
+    assert [d["context_uri"] for d in s.context_definitions] == [behandling, besluit]
+    assert s.context_definitions[0]["target_class"] == \
+        "http://data.vlaanderen.be/ns/besluit#BehandelingVanAgendapunt"
+    assert "CONTEXT ENTITIES" not in plain.system_prompt
+    assert plain._render_context({"graph": Graph(), "entities": {}, "context": []}) == ""
+
+    context = {"graph": Graph(), "entities": {}, "language": "nl", "context": [
+        {"key": d["key"], "uri": d["context_uri"], "label": None,
+         "types": {d["target_class"]}, "definition": d}
+        for d in s.context_definitions
+    ]}
+    rendered = s._render_context(context)
+    assert "CONTEXT ENTITIES" in rendered
+    assert f"[C1] <{behandling}>" in rendered
+    assert f"[C2] <{besluit}>" in rendered
+    # The behandeling's relations to mandatarissen are offered; the besluit's inverse prov relation is not
+    assert "http://data.vlaanderen.be/ns/besluit#heeftVoorzitter" in rendered
+    assert "http://data.vlaanderen.be/ns/besluit#heeftAanwezige" in rendered
+    assert "http://www.w3.org/ns/prov#wasGeneratedBy" not in rendered
+
+
+def test_context_relations_are_resolved_and_serialized_without_duplicating_context_triples():
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    target = get_config().segmentation.targets["entities"]
+    behandling = "http://example.org/id/behandeling/1"
+    besluit = "http://example.org/id/besluit/1"
+    entries = [
+        {"uri": behandling,
+         "shape": "https://data.vlaanderen.be/shacl/besluit-publicatie#BehandelingVanAgendapuntShape"},
+        {"uri": besluit,
+         "shape": "https://data.vlaanderen.be/shacl/besluit-publicatie#BesluitShape"},
+    ]
+    s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay", context=entries)
+    graph = Graph()
+    graph.add((URIRef(behandling), RDF.type, BESLUIT.BehandelingVanAgendapunt))
+    graph.add((URIRef(besluit), RDF.type, BESLUIT.Besluit))
+    s.fetch_entities = lambda uris: graph
+    context = s._build_context(None)
+    assert [e["key"] for e in context["context"]] == ["C1", "C2"]
+
+    mandataris = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandataris"]
+    c1 = s.context_definitions[0]
+    voorzitter = next(prop for prop in c1["properties"]
+                      if prop["path"] == "http://data.vlaanderen.be/ns/besluit#heeftVoorzitter")
+    generated = next(prop for prop in c1["properties"]
+                     if prop["path"] == "http://www.w3.org/ns/prov#generated")
+    text = "Voorzitter raadslid Robin Gouwy."
+    answer = {"segments": [
+        {"id": "N1", "shape": mandataris["key"], "start": 1, "end": 1,
+         "first": "raadslid", "last": "Gouwy", "properties": []},
+    ], "relations": [
+        {"subject": "C1", "property": voorzitter["key"], "ref": "N1"},
+        {"subject": "C1", "property": generated["key"], "ref": "C2"},
+    ]}
+    problems = []
+    relations = []
+    segments = s._segments_from_answer(s._index_document(text), answer, problems, context, relations)
+    assert problems == []
+    assert segments[0]["text"] == "raadslid Robin Gouwy"
+    assert relations == [
+        {"subject": behandling, "path": "http://data.vlaanderen.be/ns/besluit#heeftVoorzitter",
+         "ref": segments[0]["uri"]},
+        {"subject": behandling, "path": "http://www.w3.org/ns/prov#generated", "ref": besluit},
+    ]
+    turtle = s.to_turtle(segments, relations)
+    output = Graph().parse(data=turtle, format="turtle")
+    assert (URIRef(behandling), BESLUIT.heeftVoorzitter, URIRef(segments[0]["uri"])) in output
+    assert (URIRef(behandling), PROV.generated, URIRef(besluit)) in output
+
+    # A link that is already in the triplestore is not proposed again
+    graph.add((URIRef(behandling), PROV.generated, URIRef(besluit)))
+    context = s._build_context(None)
+    relations = []
+    s._segments_from_answer(s._index_document(text), {"segments": answer["segments"]}, [], context, relations)
+    assert relations == []
+
+    # The frontend-owned context nodes are not validated as complete SHACL instances
+    conforms, violations = s.validate(
+        turtle, graph, keys={behandling: "C1", besluit: "C2"},
+        ignore_focus={behandling, besluit})
+    assert not any(v["entity"] and "C1" in v["entity"] for v in violations)

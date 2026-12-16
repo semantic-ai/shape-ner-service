@@ -19,7 +19,8 @@ SHAPE_NER_OPERATION = "http://lblod.data.gift/id/jobs/concept/TaskOperation/shap
 INSERT_BATCH_SIZE = 100
 
 
-def create_segmentor(target_name: str):
+def create_segmentor(target_name: str, shape: str | None = None, node_shapes: list[str] | None = None,
+                     related_entity_uris: list[str] | None = None, context: list | None = None):
     """The entity extraction's segmentor, LLMSegmentorWithShape, for a target of the app config."""
     from ..library.segmentors import LLMSegmentorWithShape
     seg_config = get_config().segmentation
@@ -32,6 +33,10 @@ def create_segmentor(target_name: str):
         temperature=seg_config.llm.temperature,
         max_retries=seg_config.llm.max_retries,
         retry_delay=seg_config.llm.retry_delay,
+        shape=shape,
+        node_shapes=node_shapes,
+        related_entity_uris=related_entity_uris,
+        context=context,
     )
 
 

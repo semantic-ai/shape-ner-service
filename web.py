@@ -3,7 +3,7 @@ from threading import Lock
 from helpers import logger
 
 from src.airo import register_airo
-from src.extraction import ExtractionRequest, ExtractedEntity, extract_entities
+from src.extraction import ExtractionRequest, ExtractionResponse, extract_entities
 from src.task import EntityExtractionTask, EXTRACTOR_COMPONENT
 from decide_ai_service_base.util import fail_busy_and_scheduled_tasks, TaskProcessor, wait_for_triplestore, process_open_tasks, write_agent_info
 
@@ -53,5 +53,12 @@ def get_task_operations() -> TaskOperationsResponse:
 
 
 @router.post("/extract")
-def extract(body: ExtractionRequest) -> list[ExtractedEntity]:
-    return extract_entities(body.text, body.target)
+def extract(body: ExtractionRequest) -> ExtractionResponse:
+    return extract_entities(
+        body.text,
+        target=body.target,
+        shape=body.shape,
+        node_shapes=body.nodeShapes,
+        related_entity_uris=body.relatedEntities,
+        context=body.context,
+    )

@@ -51,21 +51,66 @@ are scheduled.
 
 - `POST /delta` - Receive delta notifications for task processing
 - `GET /task/operations` - List available task operations
-- `POST /extract` - Extract entities from text interactively, without reading or writing the triplestore. Body:
-  `{"text": "...", "target": "<optional target name>"}`; `target` is a name from `segmentation.targets` and defaults
-  to the first target. The response is a JSON list of entities found, in document order:
+- `POST /extract` - Extract entities from text interactively, without writing to the triplestore. Body:
   ```json
-  [
-    {"start": 0, "end": 15, "type": "http://data.vlaanderen.be/ns/besluit#Besluit", "typeLabel": "Besluit", "entityText": "1. Een besluit."}
-  ]
+  {
+    "text": "1. Een besluit.",
+    "target": "entities",
+    "shape": "<optional SHACL Turtle>",
+    "nodeShapes": ["<optional node shape URI>"],
+    "relatedEntities": ["<optional existing entity URI>"],
+    "context": [
+      {"uri": "http://example.org/id/behandeling/1",
+       "shape": "https://data.vlaanderen.be/shacl/besluit-publicatie#BehandelingVanAgendapuntShape"}
+    ]
+  }
   ```
-  `start` and `end` are UTF-16 code unit offsets into the submitted `text` (matching JavaScript strings), `type` is
-  the entity's RDF class (the shape's `sh:targetClass`, or a relation's `sh:class` for a placeholder), `typeLabel` is
-  the shape's name (its `sh:name`, `rdfs:label` or the local name of the class) and `entityText` is the text at that
-  span. Pass the
-  text content of an HTML document (not its markup); the frontend is responsible for turning the offsets into RDFa.
-  The app's entity discovery sends `target: "entities"`, a target that selects the person, mandataris, organisation
-  and IPDC-LPDC instance shapes and finds them in any kind of text.
+  `text` is required. `target` is an optional name from `segmentation.targets` (defaulting to the first target) and
+  selects that target's shape, node shapes and settings; the app's entity discovery sends `target: "entities"`, which
+  selects the person, mandataris, organisation and IPDC-LPDC instance shapes and finds them in any kind of text.
+  `shape` optionally overrides the target's shape file with SHACL Turtle, and `nodeShapes` optionally selects node
+  shapes from it (empty for all node shapes in the shape). `relatedEntities` optionally lists existing entities the
+  text relates to by URI; their types and labels are read from the triplestore so new entities can refer to them, but
+  they are never changed. `context` optionally lists existing entities outside the text (e.g. the frontend-owned
+  behandeling and its besluit): each entry has a `uri` and optionally a `shape` node shape URI (or SHACL Turtle), a
+  `shapeTurtle` defining the node shape when it is not in the shape graph, a `label`, or a `type`. Their shapes
+  provide the relations from the context entity to discovered entities; they are not structures to discover in the
+  text and are never treated as complete SHACL instances by validation. The text itself is not treated as an
+  implicit root entity: entities and relations come only from occurrences of the selected shapes in the text. The
+  response holds the entities found, in document order, and the Turtle of the proposed additions:
+  ```json
+  {
+    "entities": [
+      {
+        "id": "N1",
+        "uri": "http://data.example.com/id/besluit/1",
+        "start": 0,
+        "end": 15,
+        "type": "http://data.vlaanderen.be/ns/besluit#Besluit",
+        "typeLabel": "Besluit",
+        "entityText": "1. Een besluit.",
+        "relations": [
+          {"predicate": "http://data.europa.eu/eli/ontology#has_part",
+           "object": {"entityId": "N2"}},
+          {"predicate": "http://data.vlaanderen.be/ns/besluit#isGehoudenDoor",
+           "object": {"uri": "http://example.org/id/org/1", "start": 16, "end": 30,
+                      "entityText": "de Gemeenteraad"}}
+        ]
+      }
+    ],
+    "turtle": "<proposed new entities and relations from context entities>"
+  }
+  ```
+  `start` and `end` are UTF-16 code unit offsets into the submitted `text` (matching JavaScript strings), `uri` is
+  the proposed URI of the entity, `type` is the entity's RDF class (the shape's `sh:targetClass`, or a relation's
+  `sh:class` for a placeholder), `typeLabel` is the shape's name (its `sh:name`, `rdfs:label` or the local name of
+  the class) and `entityText` is the text at that span. `relations` holds the entity's relation properties from the
+  shape: `object.entityId` refers to another extracted entity by its `id`, while `object.uri` (with the mention's
+  offsets and text when the LLM gave them) refers to an existing related entity. `turtle` contains the proposed
+  triples for the new entities and the relations from context entities (e.g. behandeling → besluit `prov:generated`
+  and behandeling → mandataris `besluit:heeftVoorzitter`/`heeftSecretaris`/`heeftAanwezige`), without duplicating
+  triples already present for the context entities. Pass the text content of an HTML document (not its markup); the
+  frontend is responsible for turning the offsets into RDFa.
 - `POST /test/job` - **Development only** (`MODE=development`). Inserts a `shape-ner` job with a SHACL target shape and a scheduled `singleton-job` task, so the job-controller and annotation-job-splitter create the `shape-ner` tasks. Body: either `target_nodes` (expression URIs), or `target_class` together with `target_graph`:
   ```bash
   curl -X POST localhost:8086/test/job -H 'Content-Type: application/json' \

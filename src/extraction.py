@@ -1,9 +1,11 @@
 """
 Interactive entity extraction over HTTP.
 
-Only runs the shape-driven extraction: no triplestore reads or writes. The text is segmented with a configured
-target (see segmentation.targets in the app config), and each entity found is returned with its UTF-16 code unit
-offsets in the submitted text, matching the offsets used by JavaScript strings.
+Only runs the shape-driven extraction: no triplestore writes. The text is segmented with a configured target (see
+segmentation.targets in the app config), and each entity found is returned with its UTF-16 code unit offsets in the
+submitted text, matching the offsets used by JavaScript strings. The request can override the target's shape with
+SHACL Turtle, select node shapes, and list existing related entities by URI so the extracted entities can refer to
+them. Relations between extracted entities and to those related entities are returned with each entity.
 """
 import re
 from typing import Optional
@@ -15,6 +17,28 @@ from .config import get_config
 from .task.entity_extraction import create_segmentor
 
 
+class ExtractionContext(BaseModel):
+    uri: str = Field(
+        description="URI of an existing context entity outside the text, e.g. the behandeling"
+    )
+    shape: Optional[str] = Field(
+        default=None,
+        description="URI of the node shape of the context entity in the shape graph, or SHACL Turtle"
+    )
+    shapeTurtle: Optional[str] = Field(
+        default=None,
+        description="SHACL Turtle defining the context entity's node shape when it is not in the shape graph"
+    )
+    label: Optional[str] = Field(
+        default=None,
+        description="Optional label describing the context entity to the LLM"
+    )
+    type: Optional[str] = Field(
+        default=None,
+        description="Optional RDF type of the context entity when no shape is given"
+    )
+
+
 class ExtractionRequest(BaseModel):
     text: str = Field(
         description="Text to extract entities from; offsets in the response are UTF-16 code unit offsets into this text"
@@ -23,14 +47,73 @@ class ExtractionRequest(BaseModel):
         default=None,
         description="Name of a configured target (segmentation.targets); defaults to the first target"
     )
+    shape: Optional[str] = Field(
+        default=None,
+        description="SHACL shape (Turtle) to use instead of the target's shape file; defaults to the target's shape"
+    )
+    nodeShapes: Optional[list[str]] = Field(
+        default=None,
+        description="Node shape URIs to select from the shape; defaults to the target's node shapes, or all node "
+                    "shapes in the shape when a custom shape is given"
+    )
+    relatedEntities: Optional[list[str]] = Field(
+        default=None,
+        description="URIs of existing entities related to the text, which new entities can refer to; fetched from the "
+                    "triplestore for their types and labels"
+    )
+    context: Optional[list[ExtractionContext]] = Field(
+        default=None,
+        description="Existing context entities outside the text (e.g. the behandeling and besluit) with their node "
+                    "shape; discovered entities can be related to them and relations from them are returned in the "
+                    "proposed turtle"
+    )
+
+
+class ExtractedRelationTarget(BaseModel):
+    entityId: Optional[str] = Field(
+        default=None,
+        description="Id of another extracted entity, when the relation refers to one"
+    )
+    uri: Optional[str] = Field(
+        default=None,
+        description="URI of an existing related entity, when the relation refers to one"
+    )
+    start: Optional[int] = Field(
+        default=None,
+        description="UTF-16 start offset of the mention of an existing related entity, when known"
+    )
+    end: Optional[int] = Field(
+        default=None,
+        description="UTF-16 end offset of the mention of an existing related entity, when known"
+    )
+    entityText: Optional[str] = Field(
+        default=None,
+        description="Text of the mention of an existing related entity, when known"
+    )
+
+
+class ExtractedRelation(BaseModel):
+    predicate: str
+    object: ExtractedRelationTarget
 
 
 class ExtractedEntity(BaseModel):
+    id: str
+    uri: str
     start: int
     end: int
     type: str
     typeLabel: str
     entityText: str
+    relations: list[ExtractedRelation] = Field(default_factory=list)
+
+
+class ExtractionResponse(BaseModel):
+    entities: list[ExtractedEntity] = Field(default_factory=list)
+    turtle: str = Field(
+        default="",
+        description="Turtle of the proposed new entities and context relations; not yet written to the triplestore"
+    )
 
 
 def _local_name(uri: str) -> str:
@@ -49,12 +132,44 @@ def _utf16_offset(text: str, offset: int) -> int:
     return len(text[:offset].encode("utf-16-le")) // 2
 
 
-def extract_entities(text: str, target: Optional[str] = None) -> list[ExtractedEntity]:
+def _relations(
+    text: str,
+    segment: dict,
+    entity_ids: dict[str, str],
+) -> list[ExtractedRelation]:
+    relations = []
+    for prop in segment.get("properties", []):
+        if "ref" not in prop or not prop.get("path"):
+            continue
+        ref = prop["ref"]
+        target = ExtractedRelationTarget()
+        if ref in entity_ids:
+            target.entityId = entity_ids[ref]
+        else:
+            target.uri = ref
+            if "start" in prop and "end" in prop:
+                target.start = _utf16_offset(text, prop["start"])
+                target.end = _utf16_offset(text, prop["end"])
+                target.entityText = prop.get("text")
+        relations.append(ExtractedRelation(predicate=prop["path"], object=target))
+    return relations
+
+
+def extract_entities(
+    text: str,
+    target: Optional[str] = None,
+    shape: Optional[str] = None,
+    node_shapes: Optional[list[str]] = None,
+    related_entity_uris: Optional[list[str]] = None,
+    context: Optional[list[ExtractionContext]] = None,
+) -> ExtractionResponse:
     """
-    Extract the entities of the text along the target's SHACL shapes. Returns each entity with its UTF-16 code unit
-    offsets in the text, its RDF type (the shape's sh:targetClass, or the relation's sh:class for a placeholder), a
-    human-readable label for that type (the shape's name, or the local name of the type URI) and the text it was
-    found in. Writes nothing to the triplestore and does not look up related entities there.
+    Extract the entities of the text along the target's SHACL shapes, or a custom shape. Returns each entity with its
+    URI and UTF-16 code unit offsets in the text, its RDF type (the shape's sh:targetClass, or the relation's sh:class
+    for a placeholder), a human-readable label for that type (the shape's name, or the local name of the type URI),
+    the text it was found in, and its relations to other extracted entities, existing related entities or context
+    entities, together with the Turtle of the proposed additions (new entities and relations from context entities).
+    Writes nothing to the triplestore; related and context entities are only read to determine their types and labels.
     """
     targets = get_config().segmentation.targets
     if target is None:
@@ -63,21 +178,47 @@ def extract_entities(text: str, target: Optional[str] = None) -> list[ExtractedE
         raise HTTPException(status_code=404, detail=f"Unknown target {target!r}")
 
     if not text.strip():
-        return []
+        return ExtractionResponse()
 
-    segmentor = create_segmentor(target)
-    # No task (so no AI call is recorded) and no target resource (so no related entities are fetched)
+    if shape is not None and node_shapes is None:
+        # A custom shape without a selection: use all node shapes in it
+        node_shapes = []
+
+    options = {}
+    if shape is not None:
+        options["shape"] = shape
+    if node_shapes is not None:
+        options["node_shapes"] = node_shapes
+    if related_entity_uris is not None:
+        options["related_entity_uris"] = related_entity_uris
+    if context is not None:
+        options["context"] = context
+    try:
+        segmentor = create_segmentor(target, **options) if options else create_segmentor(target)
+    except Exception as error:
+        raise HTTPException(status_code=400, detail=f"Could not load extraction shape: {error}") from error
+
+    # No task (so no AI call is recorded) and no target resource (so no related entities are fetched by query)
     result = segmentor.segment_and_validate(text)
+    segments = result["segments"]
+    entity_ids = {
+        segment["uri"]: segment.get("key") or f"N{index + 1}"
+        for index, segment in enumerate(segments)
+    }
+
     entities = []
-    for segment in result["segments"]:
+    for segment in segments:
         entity_type = segment.get("class") or segmentor.target_classes.get(segment.get("shape"))
         if not entity_type:
             continue
         entities.append(ExtractedEntity(
+            id=entity_ids[segment["uri"]],
+            uri=segment["uri"],
             start=_utf16_offset(text, segment["start"]),
             end=_utf16_offset(text, segment["end"]),
             type=entity_type,
             typeLabel=getattr(segmentor, "class_names", {}).get(entity_type) or _local_name(entity_type),
             entityText=segment["text"],
+            relations=_relations(text, segment, entity_ids),
         ))
-    return entities
+    return ExtractionResponse(entities=entities, turtle=result.get("turtle", ""))
