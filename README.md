@@ -51,6 +51,20 @@ are scheduled.
 
 - `POST /delta` - Receive delta notifications for task processing
 - `GET /task/operations` - List available task operations
+- `POST /extract` - Extract entities from text interactively, without reading or writing the triplestore. Body:
+  `{"text": "...", "target": "<optional target name>"}`; `target` is a name from `segmentation.targets` and defaults
+  to the first target. The response is a JSON list of entities found, in document order:
+  ```json
+  [
+    {"start": 0, "end": 15, "type": "http://data.vlaanderen.be/ns/besluit#Besluit", "entityText": "1. Een besluit."}
+  ]
+  ```
+  `start` and `end` are UTF-16 code unit offsets into the submitted `text` (matching JavaScript strings), `type` is
+  the entity's RDF class (the shape's `sh:targetClass`, or a relation's `sh:class` for a placeholder) and
+  `entityText` is the text at that span. Pass the
+  text content of an HTML document (not its markup); the frontend is responsible for turning the offsets into RDFa.
+  The app's entity discovery sends `target: "entities"`, a target that only selects the person, mandataris and
+  organisation shapes and finds them in any kind of text.
 - `POST /test/job` - **Development only** (`MODE=development`). Inserts a `shape-ner` job with a SHACL target shape and a scheduled `singleton-job` task, so the job-controller and annotation-job-splitter create the `shape-ner` tasks. Body: either `target_nodes` (expression URIs), or `target_class` together with `target_graph`:
   ```bash
   curl -X POST localhost:8086/test/job -H 'Content-Type: application/json' \
@@ -115,6 +129,7 @@ Relative paths are resolved against the project root. The shapes and examples ar
 | `usage_note_predicate` | Property of the shape's node and property shapes holding the id of their example element; without it, there are no examples |
 | `text_predicate` | Property of the resource holding the text to segment, in any graph |
 | `numbered_parts` | `true` when the occurrences of a structure are numbered, with numbered sub-parts (`Artikel 1.1` under `Artikel 1`). The prompt then tells the LLM that a sub-part belongs to its part, and when the LLM returns a sub-part, or an occurrence without a number after a numbered one, anyway, it is merged into the occurrence before it. Default `false` |
+| `require_relations` | `true` when every new entity that another returned entity could refer to through a relation must be referred to by one (e.g. an article of a decision). Set `false` for targets that find standalone entities such as persons and organisations in any text. Default `true` |
 | `prompt_rules` | Rules on how the target's documents are divided, added to the prompt's rules on spans. The `uittreksel` target has one: an occurrence is never split at a heading |
 | `placeholders` | `true` to let a relation to a class that no node shape in scope is of (e.g. the minutes of a session, a `foaf:Document`) be given as the passage that mentions what it refers to. That passage becomes a new entity of the relation's `sh:class`, one per distinct passage, with no properties of its own, annotated on the input like the other entities. Default `false` |
 

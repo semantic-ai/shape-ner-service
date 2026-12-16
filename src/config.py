@@ -116,6 +116,12 @@ class TargetConfig(BaseModel):
                     "occurrence without a number after a numbered one that the LLM returns anyway is merged into the "
                     "occurrence before it"
     )
+    require_relations: bool = Field(
+        default=True,
+        description="Whether a new entity that another returned entity could refer to through a relation must be "
+                    "referred to by one (e.g. an article of a decision). Set false for targets that find standalone "
+                    "entities such as persons and organisations in any text"
+    )
 
 
 class SegmentationConfig(BaseModel):

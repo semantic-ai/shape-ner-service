@@ -477,6 +477,39 @@ def test_a_relation_out_of_scope_can_be_a_placeholder_per_passage():
     assert any(f"property {minutes}: relation needs a \"ref\"" in problem for problem in problems)
 
 
+def test_entities_target_finds_standalone_entities_in_any_text():
+    # The entities target selects only the entity shapes, without document examples, and does not require a person to
+    # be referred to by a mandataris: it finds entities in any kind of text
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    target = get_config().segmentation.targets["entities"]
+    s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay")
+    assert not s.require_relations
+    assert [d["target_class"] for d in s.definitions] == [
+        "http://xmlns.com/foaf/0.1/Person",
+        "http://data.vlaanderen.be/ns/mandaat#Mandataris",
+        "http://www.w3.org/ns/org#Organization",
+    ]
+    assert "any kind of text" in s.system_prompt
+    person = s.definitions_by_class["http://xmlns.com/foaf/0.1/Person"]
+    first_name, family_name = (next(prop["key"] for prop in person["properties"] if prop["path"] == path)
+                               for path in ("http://data.vlaanderen.be/ns/persoon#gebruikteVoornaam",
+                                            "http://xmlns.com/foaf/0.1/familyName"))
+    text = "Gehoord de toelichting en vragen van raadslid Robin Gouwy."
+    answer = {"segments": [
+        {"id": "N1", "shape": person["key"], "start": 1, "end": 1, "first": "Robin", "last": "Gouwy",
+         "properties": [
+             {"property": first_name, "start": 1, "end": 1, "first": "Robin", "last": "Robin"},
+             {"property": family_name, "start": 1, "end": 1, "first": "Gouwy", "last": "Gouwy"},
+         ]},
+    ]}
+    problems = []
+    segments = s._segments_from_answer(s._index_document(text), answer, problems,
+                                       {"graph": Graph(), "entities": {}, "language": "nl"})
+    assert problems == []
+    assert [segment["text"] for segment in segments] == ["Robin Gouwy"]
+
+
 def test_a_relation_says_what_it_can_refer_to_and_is_checked_on_it(offline_segmentor):
     # A relation says which structure in scope, or which existing entities, can be what it refers to; a ref to an
     # occurrence of another class, or to the occurrence itself, is a problem that says it again

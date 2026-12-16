@@ -878,3 +878,61 @@
 		lblodBesluit:usageNote '65'
 	] ;
 	sh:closed false .
+
+# Additional entities for interactive extraction: persons, their mandate and organisations.
+<https://data.vlaanderen.be/shacl/besluit-publicatie#PersonShape>
+	a sh:NodeShape ;
+	sh:targetClass <http://xmlns.com/foaf/0.1/Person> ;
+	sh:description "Een persoon die in de tekst wordt genoemd, bijvoorbeeld met voor- en achternaam." ;
+	sh:property [
+		sh:name "gebruikte voornaam" ;
+		sh:description "De voornaam die de persoon gebruikt." ;
+		sh:path <http://data.vlaanderen.be/ns/persoon#gebruikteVoornaam> ;
+		sh:datatype <http://www.w3.org/2001/XMLSchema#string> ;
+		sh:minCount 1 ;
+		sh:maxCount 1
+	] ;
+	sh:property [
+		sh:name "achternaam" ;
+		sh:description "De familienaam van de persoon." ;
+		sh:path <http://xmlns.com/foaf/0.1/familyName> ;
+		sh:datatype <http://www.w3.org/2001/XMLSchema#string> ;
+		sh:minCount 1 ;
+		sh:maxCount 1
+	] ;
+	sh:closed false .
+
+<https://data.vlaanderen.be/shacl/besluit-publicatie#MandatarisShape>
+	a sh:NodeShape ;
+	sh:targetClass <http://data.vlaanderen.be/ns/mandaat#Mandataris> ;
+	sh:description "Een mandataris: een persoon met een bestuursfunctie (bijvoorbeeld raadslid, schepen of burgemeester), genoemd met naam of functie." ;
+	sh:property [
+		sh:name "persoon" ;
+		sh:description "De persoon achter de mandataris." ;
+		sh:path <http://data.vlaanderen.be/ns/mandaat#isBestuurlijkeAliasVan> ;
+		sh:class <http://xmlns.com/foaf/0.1/Person> ;
+		sh:minCount 1 ;
+		sh:maxCount 1
+	] ;
+	sh:closed false .
+
+<https://data.vlaanderen.be/shacl/besluit-publicatie#OrganisationShape>
+	a sh:NodeShape ;
+	sh:targetClass <http://www.w3.org/ns/org#Organization> ;
+	sh:description "Een organisatie (bijvoorbeeld een gemeente, bestuursorgaan of instelling) die in de tekst wordt genoemd." ;
+	sh:property [
+		sh:name "naam" ;
+		sh:description "Officiële naam van de organisatie." ;
+		sh:path <http://www.w3.org/2004/02/skos/core#prefLabel> ;
+		sh:or (
+			[
+				sh:datatype <http://www.w3.org/2001/XMLSchema#string>;
+			]
+			[
+				sh:datatype <http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>;
+			]
+		);
+		sh:minCount 1 ;
+		sh:maxCount 1
+	] ;
+	sh:closed false .

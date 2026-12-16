@@ -225,6 +225,8 @@ class LLMSegmentorWithShape:
         # A relation to a class no structure in scope is of can also be given as the passage that mentions it, which
         # becomes a placeholder entity of that class (see _placeholder)
         self.placeholders = target.placeholders
+        # Whether an entity that another returned entity could refer to must be referred to by one (see _unlinked)
+        self.require_relations = target.require_relations
         self.shape_graph = Graph().parse(self._resolve(target.shape_path), format="turtle")
         # rdfs:subClassOf hierarchy, e.g. besluit:Besluit -> eli:LegalExpression -> eli:Expression
         self.ontology = self._load_ontologies(target.ontologies)
@@ -1221,7 +1223,8 @@ class LLMSegmentorWithShape:
             segment["properties"].sort(key=self._property_order)
 
         segments = self._merge_sub_parts(segments, source)
-        problems += self._unlinked(segments)
+        if self.require_relations:
+            problems += self._unlinked(segments)
 
         # In document order
         segments.sort(key=lambda s: (s["start"], -s["end"]))
