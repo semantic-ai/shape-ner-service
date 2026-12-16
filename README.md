@@ -67,7 +67,8 @@ are scheduled.
   ```
   `text` is required. `target` is an optional name from `segmentation.targets` (defaulting to the first target) and
   selects that target's shape, node shapes and settings; the app's entity discovery sends `target: "entities"`, which
-  selects the person, mandataris, organisation and IPDC-LPDC instance shapes and finds them in any kind of text.
+  selects the person, mandataris, mandaat, organisation and IPDC-LPDC instance shapes and finds them in any kind of
+  text.
   `shape` optionally overrides the target's shape file with SHACL Turtle, and `nodeShapes` optionally selects node
   shapes from it (empty for all node shapes in the shape). `relatedEntities` optionally lists existing entities the
   text relates to by URI; their types and labels are read from the triplestore so new entities can refer to them, but

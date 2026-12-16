@@ -488,6 +488,7 @@ def test_entities_target_finds_standalone_entities_in_any_text():
     assert [d["target_class"] for d in s.definitions] == [
         "http://xmlns.com/foaf/0.1/Person",
         "http://data.vlaanderen.be/ns/mandaat#Mandataris",
+        "http://data.vlaanderen.be/ns/mandaat#Mandaat",
         "http://www.w3.org/ns/org#Organization",
         "https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#InstancePublicServiceSnapshot",
         "http://purl.org/vocab/cpsv#Rule",
@@ -518,6 +519,36 @@ def test_entities_target_finds_standalone_entities_in_any_text():
                                        {"graph": Graph(), "entities": {}, "language": "nl"})
     assert problems == []
     assert [segment["text"] for segment in segments] == ["Robin Gouwy"]
+
+
+def test_a_mandataris_relates_its_mandaat_with_org_holds():
+    # The mandataris shape connects the mandataris to the mandaat (the role the text gives them) with org:holds, so
+    # the service returns that relation when the text mentions both
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    target = get_config().segmentation.targets["entities"]
+    s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay")
+    mandataris = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandataris"]
+    mandaat = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandaat"]
+    holds = next(prop for prop in mandataris["properties"]
+                 if prop["path"] == "http://www.w3.org/ns/org#holds")
+    assert holds["class"] == "http://data.vlaanderen.be/ns/mandaat#Mandaat"
+    assert s._relation_hint(holds) == f'give the "ref" of an {mandaat["key"]} occurrence'
+
+    text = "Schepen Robin Gouwy"
+    answer = {"segments": [
+        {"id": "N1", "shape": mandataris["key"], "start": 1, "end": 1, "first": "Schepen", "last": "Gouwy",
+         "properties": [{"property": holds["key"], "ref": "N2"}]},
+        {"id": "N2", "shape": mandaat["key"], "start": 1, "end": 1, "first": "Schepen", "last": "Schepen"},
+    ]}
+    problems = []
+    segments = s._segments_from_answer(s._index_document(text), answer, problems,
+                                       {"graph": Graph(), "entities": {}, "language": "nl"})
+    assert problems == []
+    by_key = {segment["key"]: segment for segment in segments}
+    assert [segment["text"] for segment in segments] == ["Schepen Robin Gouwy", "Schepen"]
+    assert by_key["N1"]["properties"] == [{"path": "http://www.w3.org/ns/org#holds",
+                                          "ref": by_key["N2"]["uri"]}]
 
 
 def test_a_custom_shape_and_node_shape_selection_override_the_target():
