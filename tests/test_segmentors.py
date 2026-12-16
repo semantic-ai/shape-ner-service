@@ -489,6 +489,16 @@ def test_entities_target_finds_standalone_entities_in_any_text():
         "http://xmlns.com/foaf/0.1/Person",
         "http://data.vlaanderen.be/ns/mandaat#Mandataris",
         "http://www.w3.org/ns/org#Organization",
+        "https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#InstancePublicServiceSnapshot",
+        "http://purl.org/vocab/cpsv#Rule",
+        "http://schema.org/WebSite",
+        "http://data.europa.eu/m8g/Cost",
+        "http://data.europa.eu/m8g/Requirement",
+        "http://data.europa.eu/m8g/Evidence",
+        "https://productencatalogus.data.vlaanderen.be/ns/ipdc-lpdc#FinancialAdvantage",
+        "http://schema.org/ContactPoint",
+        "http://www.w3.org/ns/locn#Address",
+        "http://data.europa.eu/eli/ontology#LegalResource",
     ]
     assert "any kind of text" in s.system_prompt
     person = s.definitions_by_class["http://xmlns.com/foaf/0.1/Person"]

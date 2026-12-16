@@ -56,15 +56,16 @@ are scheduled.
   to the first target. The response is a JSON list of entities found, in document order:
   ```json
   [
-    {"start": 0, "end": 15, "type": "http://data.vlaanderen.be/ns/besluit#Besluit", "entityText": "1. Een besluit."}
+    {"start": 0, "end": 15, "type": "http://data.vlaanderen.be/ns/besluit#Besluit", "typeLabel": "Besluit", "entityText": "1. Een besluit."}
   ]
   ```
   `start` and `end` are UTF-16 code unit offsets into the submitted `text` (matching JavaScript strings), `type` is
-  the entity's RDF class (the shape's `sh:targetClass`, or a relation's `sh:class` for a placeholder) and
-  `entityText` is the text at that span. Pass the
+  the entity's RDF class (the shape's `sh:targetClass`, or a relation's `sh:class` for a placeholder), `typeLabel` is
+  the shape's name (its `sh:name`, `rdfs:label` or the local name of the class) and `entityText` is the text at that
+  span. Pass the
   text content of an HTML document (not its markup); the frontend is responsible for turning the offsets into RDFa.
-  The app's entity discovery sends `target: "entities"`, a target that only selects the person, mandataris and
-  organisation shapes and finds them in any kind of text.
+  The app's entity discovery sends `target: "entities"`, a target that selects the person, mandataris, organisation
+  and IPDC-LPDC instance shapes and finds them in any kind of text.
 - `POST /test/job` - **Development only** (`MODE=development`). Inserts a `shape-ner` job with a SHACL target shape and a scheduled `singleton-job` task, so the job-controller and annotation-job-splitter create the `shape-ner` tasks. Body: either `target_nodes` (expression URIs), or `target_class` together with `target_graph`:
   ```bash
   curl -X POST localhost:8086/test/job -H 'Content-Type: application/json' \

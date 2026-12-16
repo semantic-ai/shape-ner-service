@@ -5,6 +5,7 @@ Only runs the shape-driven extraction: no triplestore reads or writes. The text 
 target (see segmentation.targets in the app config), and each entity found is returned with its UTF-16 code unit
 offsets in the submitted text, matching the offsets used by JavaScript strings.
 """
+import re
 from typing import Optional
 
 from fastapi import HTTPException
@@ -28,7 +29,13 @@ class ExtractedEntity(BaseModel):
     start: int
     end: int
     type: str
+    typeLabel: str
     entityText: str
+
+
+def _local_name(uri: str) -> str:
+    """The last segment of a URI, used as a fallback label for a type without a shape name."""
+    return re.split(r"[#/]", uri.rstrip("#/"))[-1] or uri
 
 
 def _utf16_offset(text: str, offset: int) -> int:
@@ -45,8 +52,9 @@ def _utf16_offset(text: str, offset: int) -> int:
 def extract_entities(text: str, target: Optional[str] = None) -> list[ExtractedEntity]:
     """
     Extract the entities of the text along the target's SHACL shapes. Returns each entity with its UTF-16 code unit
-    offsets in the text, its RDF type (the shape's sh:targetClass, or the relation's sh:class for a placeholder) and
-    the text it was found in. Writes nothing to the triplestore and does not look up related entities there.
+    offsets in the text, its RDF type (the shape's sh:targetClass, or the relation's sh:class for a placeholder), a
+    human-readable label for that type (the shape's name, or the local name of the type URI) and the text it was
+    found in. Writes nothing to the triplestore and does not look up related entities there.
     """
     targets = get_config().segmentation.targets
     if target is None:
@@ -69,6 +77,7 @@ def extract_entities(text: str, target: Optional[str] = None) -> list[ExtractedE
             start=_utf16_offset(text, segment["start"]),
             end=_utf16_offset(text, segment["end"]),
             type=entity_type,
+            typeLabel=getattr(segmentor, "class_names", {}).get(entity_type) or _local_name(entity_type),
             entityText=segment["text"],
         ))
     return entities

@@ -239,6 +239,8 @@ class LLMSegmentorWithShape:
         # Key used in the prompt -> {'shape': node shape URI, 'path': property path URI or None}
         self.key_lookup: Dict[str, Dict[str, Optional[str]]] = {}
         self.target_classes = {definition["uri"]: definition["target_class"] for definition in self.definitions}
+        self.class_names = {definition["target_class"]: definition["name"] for definition in self.definitions
+                            if definition["target_class"]}
         self.definitions_by_class = {definition["target_class"]: definition for definition in self.definitions
                                      if definition["target_class"]}
         self.properties_by_key: Dict[str, Dict[str, Any]] = {}

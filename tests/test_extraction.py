@@ -9,6 +9,9 @@ class FakeSegmentor:
         "http://example.org/shape/BesluitShape": "http://example.org/ns#Besluit",
         "http://example.org/shape/ArtikelShape": "http://example.org/ns#Artikel",
     }
+    class_names = {
+        "http://example.org/ns#Besluit": "Besluitvorming",
+    }
 
     def __init__(self, text):
         self.text = text
@@ -46,9 +49,12 @@ def test_extract_entities_returns_offsets_type_and_text(monkeypatch):
     assert target == next(iter(extraction.get_config().segmentation.targets))
     assert segmentor.calls == [{"text": text, "task": None, "target": None}]
     assert [entity.model_dump() for entity in entities] == [
-        {"start": 0, "end": 15, "type": "http://example.org/ns#Besluit", "entityText": "1. Een besluit."},
-        {"start": 17, "end": 41, "type": "http://example.org/ns#Artikel", "entityText": "Artikel 1. Een artikel."},
-        {"start": 50, "end": 60, "type": "http://xmlns.com/foaf/0.1/Document", "entityText": "de notulen"},
+        {"start": 0, "end": 15, "type": "http://example.org/ns#Besluit", "typeLabel": "Besluitvorming",
+         "entityText": "1. Een besluit."},
+        {"start": 17, "end": 41, "type": "http://example.org/ns#Artikel", "typeLabel": "Artikel",
+         "entityText": "Artikel 1. Een artikel."},
+        {"start": 50, "end": 60, "type": "http://xmlns.com/foaf/0.1/Document", "typeLabel": "Document",
+         "entityText": "de notulen"},
     ]
 
 
@@ -68,7 +74,8 @@ def test_extract_entities_returns_utf16_offsets(monkeypatch):
 
     # The emoji is one code point in Python but two UTF-16 code units in JavaScript
     assert [entity.model_dump() for entity in entities] == [
-        {"start": 3, "end": 10, "type": "http://example.org/ns#Besluit", "entityText": "besluit"},
+        {"start": 3, "end": 10, "type": "http://example.org/ns#Besluit", "typeLabel": "Besluitvorming",
+         "entityText": "besluit"},
     ]
 
 
