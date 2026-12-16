@@ -8,8 +8,8 @@ import uuid
 from datetime import datetime, timezone
 from string import Template
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from flask import Blueprint, request
+from pydantic import BaseModel, Field, ValidationError
 
 from helpers import update, logger
 from escape_helpers import sparql_escape_uri, sparql_escape_string, sparql_escape_datetime
@@ -35,11 +35,16 @@ class TestJobResponse(BaseModel):
     task: str
 
 
-router = APIRouter()
+blueprint = Blueprint("test_job", __name__)
 
 
-@router.post("/test/job", status_code=201)
-def create_test_job(body: TestJobRequest) -> TestJobResponse:
+@blueprint.route("/test/job", methods=["POST"])
+def create_test_job():
+    try:
+        body = TestJobRequest.model_validate(request.get_json(silent=True))
+    except ValidationError as e:
+        return {"detail": e.errors()}, 422
+
     job_id, task_id, container_id = (str(uuid.uuid4()) for _ in range(3))
     job_uri = JOB_BASE + job_id
     task_uri = TASK_BASE + task_id
@@ -97,4 +102,4 @@ def create_test_job(body: TestJobRequest) -> TestJobResponse:
 
     update(q, sudo=True)
     logger.info(f"Inserted test job {job_uri} with task {task_uri}")
-    return TestJobResponse(job=job_uri, task=task_uri)
+    return TestJobResponse(job=job_uri, task=task_uri).model_dump(), 201

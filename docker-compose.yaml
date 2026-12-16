@@ -7,9 +7,8 @@ services:
     security_opt:
       - seccomp=unconfined
     command: >
-      uv run python -m debugpy --listen 0.0.0.0:5678 -m uvicorn web:app --host
-      0.0.0.0 --port 80 --proxy-headers --timeout-keep-alive 300 --workers 1
-      --reload --reload-dir /app
+      python -m debugpy --listen 0.0.0.0:5678 -m flask --app web.py run
+      --host 0.0.0.0 --port 80
     ports:
       - "8086:80"
       - "5678:5678"

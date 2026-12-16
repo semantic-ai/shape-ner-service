@@ -1,6 +1,10 @@
 import os
-from threading import Lock
+from threading import Lock, Thread
+from types import SimpleNamespace
 from helpers import logger
+
+# TODO: remove once decide_ai_service_base uses Flask.
+app.state = SimpleNamespace()
 
 from src.airo import register_airo
 from src.task import SpanExtractionTask, SPAN_COMPONENT
@@ -9,43 +13,33 @@ from decide_ai_service_base.util import fail_busy_and_scheduled_tasks, TaskProce
 from decide_ai_service_base.schema import NotificationResponse, TaskOperationsResponse
 from decide_ai_service_base.task import Task
 
-from fastapi import APIRouter, BackgroundTasks
-
-# The template mounts every APIRouter found in this module, so the test job
-# endpoint only exists when running in development mode
 if os.environ.get("MODE") == "development":
-    from src.test_job import router as test_job_router
+    from src.test_job import blueprint as test_job_blueprint
+    app.register_blueprint(test_job_blueprint)
 
 
 _open_tasks_lock = Lock()
 
 
-@app.on_event("startup")
-async def startup_event():
-    logger.info("Startup running in PID %s", os.getpid())
-    wait_for_triplestore()
-    write_agent_info("http://lblod.data.gift/id/components/shape-ner/v1.0.0", SPAN_COMPONENT)
+logger.info("Startup running in PID %s", os.getpid())
+wait_for_triplestore()
+write_agent_info("http://lblod.data.gift/id/components/shape-ner/v1.0.0", SPAN_COMPONENT)
 
-    fail_busy_and_scheduled_tasks()
-    register_airo()
-    process_open_tasks(_open_tasks_lock)
+fail_busy_and_scheduled_tasks()
+register_airo()
+Thread(target=process_open_tasks, args=(_open_tasks_lock,), daemon=True).start()
 
 
-
-router = APIRouter()
-
-
-@router.post("/delta", status_code=202)
-async def delta(background_tasks: BackgroundTasks) -> NotificationResponse:
-    processor = TaskProcessor(_open_tasks_lock)
-    background_tasks.add_task(processor)
-    return NotificationResponse(status="accepted", message="Processing started")
+@app.route("/delta", methods=["POST"])
+def delta():
+    Thread(target=TaskProcessor(_open_tasks_lock), daemon=True).start()
+    return NotificationResponse(status="accepted", message="Processing started").model_dump(), 202
 
 
-@router.get("/task/operations")
-def get_task_operations() -> TaskOperationsResponse:
+@app.route("/task/operations", methods=["GET"])
+def get_task_operations():
     return TaskOperationsResponse(
         task_operations=[
             clz.__task_type__ for clz in Task.supported_operations()
         ]
-    )
+    ).model_dump()
