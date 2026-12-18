@@ -155,6 +155,24 @@ def test_anchors_pin_a_span_down_inside_its_lines(offline_segmentor):
     assert SPANS_TEXT[found[0]:found[1]] == "1"
 
 
+def test_anchors_run_on_over_line_breaks(offline_segmentor):
+    # A document wraps sentences, also in the middle of the words an anchor copies, and the LLM copies them with a
+    # space for the line break: "first" starts in the first line and runs on, "last" ends in the last line and
+    # starts on a line before it
+    s = offline_segmentor
+    text = ("De retributie wordt geheven voor de periode van 1 oktober 2026 tot en met 31\n"
+            "december 2031.\n\nArtikel 3.")
+    index = s._index_document(text)
+    found = s._resolve_span(index, {"start": 1, "end": 2, "first": "31 december 2031", "last": "31 december 2031."}, "N1")
+    assert text[found[0]:found[1]] == "31\ndecember 2031."
+    found = s._resolve_span(index, {"start": 1, "end": 2, "first": "De retributie", "last": "met 31 december 2031."}, "N1")
+    assert text[found[0]:found[1]] == text[:text.index("2031.") + len("2031.")]
+    # An anchor that runs on into the next line, e.g. a heading and the line that follows it
+    found = s._resolve_span(s._index_document(SPANS_TEXT), {"start": 8, "end": 9, "first": "BESLIST: Artikel",
+                                                            "last": "Kerkstraat."}, "N1")
+    assert SPANS_TEXT[found[0]:found[1]].startswith("BESLIST:\nArtikel 1.")
+
+
 def test_anchors_are_matched_as_literal_text(offline_segmentor):
     # The anchors are matched as the words they are: regex characters in them are literal, and a non-ASCII symbol
     # (see _token_pattern) matches any symbol
@@ -189,8 +207,9 @@ def test_line_numbers_that_do_not_pin_a_span_down_are_a_problem(offline_segmento
         # start with "first" or not end with "last"
         s._resolve_span(index, {"start": 9, "end": 9, "first": "Artikel 1.", "last": "Artikel"}, "N1"),
         s._resolve_span(s._index_document("ab"), {"start": 1, "end": 1, "first": "b", "last": "ab"}, "N1"),
-        # An anchor is matched in its own line: words that run over a line break do not match
-        s._resolve_span(index, {"start": 8, "end": 9, "first": "BESLIST: Artikel", "last": "Kerkstraat."}, "N1"),
+        # "first" starts in the first non-blank line of the range: a span that starts on the next line has wrong
+        # line numbers
+        s._resolve_span(index, {"start": 8, "end": 9, "first": "Artikel 1.", "last": "Kerkstraat."}, "N1"),
     ]
     assert all(isinstance(problem, str) and problem.startswith("N1") for problem in problems)
     assert any("outside the document" in problem for problem in problems)
