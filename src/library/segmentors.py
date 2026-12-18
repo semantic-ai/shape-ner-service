@@ -209,7 +209,7 @@ class LLMSegmentorWithShape:
     # Relative paths in the target are resolved against the project root
     PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-    def __init__(self, target, api_key: str = None, base_url: str = None, model_name: str = "mistral-nemo", temperature: float = 0.0, provider: str = "ollama", max_retries: int = 3, retry_delay: float = 15.0):
+    def __init__(self, target, api_key: str = None, base_url: str = None, model_name: str = "mistral-nemo", temperature: Optional[float] = 0.0, provider: str = "ollama", max_retries: int = 3, retry_delay: float = 15.0, options: Optional[Dict[str, Any]] = None):
         """target: what to segment and how, a TargetConfig of the app config (segmentation.targets)."""
         self.model_name = model_name
 
@@ -256,6 +256,7 @@ class LLMSegmentorWithShape:
             temperature=temperature,
             max_retries=max_retries,
             retry_delay=retry_delay,
+            options=options,
         )
 
     # What the prompt calls a heading, as _is_heading_line decides it

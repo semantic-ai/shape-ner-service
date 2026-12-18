@@ -70,13 +70,29 @@ descriptive error. Secrets go in environment variables, with `__` as the nested 
 
 | Key | Default | Effect |
 |---|---|---|
-| `provider` | `ollama` | LangChain provider name: `mistralai`, `ollama` (the providers whose packages are in `requirements.txt`) |
+| `provider` | `ollama` | LangChain provider name: `mistralai`, `ollama`, `azure_openai`, `openai` (the providers whose packages are in `requirements.txt`) |
 | `model_name` | `mistral-nemo` | Model identifier as understood by the provider |
 | `api_key` | `null` | API key, required for remote providers; set it via `SEGMENTATION__LLM__API_KEY` |
-| `base_url` | `null` | Custom endpoint, required for Ollama and self-hosted models |
-| `temperature` | `0.0` | Lower = more deterministic segmentation |
+| `base_url` | `null` | Custom endpoint, required for Ollama and self-hosted models. For `azure_openai`: the endpoint of the Azure resource or any URL on it (see below) |
+| `temperature` | `0.0` | Lower = more deterministic segmentation; `null` leaves it to the model (required for OpenAI's reasoning models, e.g. GPT-5) |
+| `options` | `{}` | Other arguments for the provider's LangChain chat model, e.g. `api_version`, `use_responses_api`, `reasoning` |
 | `max_retries` | `3` | Attempts per LLM call on failure |
 | `retry_delay` | `15.0` | Seconds between retries |
+
+#### Azure OpenAI
+
+`model_name` is the deployment name. `base_url` can be the Responses API URL the Azure portal shows: its scheme and
+host are the endpoint, its `api-version` the API version, and a path ending in `/responses` turns on the Responses API.
+`options` overrides any of these.
+
+```json
+"llm": {
+  "provider": "azure_openai",
+  "model_name": "gpt-5.6-luna",
+  "base_url": "https://NAME.cognitiveservices.azure.com/openai/responses?api-version=2025-04-01-preview",
+  "temperature": null
+}
+```
 
 ### `segmentation.targets`
 

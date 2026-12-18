@@ -32,6 +32,7 @@ def create_segmentor(target_name: str):
         temperature=seg_config.llm.temperature,
         max_retries=seg_config.llm.max_retries,
         retry_delay=seg_config.llm.retry_delay,
+        options=seg_config.llm.options,
     )
 
 

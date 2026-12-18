@@ -5,6 +5,8 @@ This module provides Pydantic models for validating application configuration
 loaded from config.json.
 """
 
+from typing import Any
+
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from decide_ai_service_base.config import load_config
@@ -27,13 +29,21 @@ class LlmConfig(BaseModel):
     )
     base_url: str | None = Field(
         default=None,
-        description="Custom base URL (required for Ollama and self-hosted endpoints)"
+        description="Custom base URL (required for Ollama and self-hosted endpoints). For azure_openai: the endpoint "
+                    "of the Azure resource, or any URL on it, e.g. https://NAME.cognitiveservices.azure.com/openai/"
+                    "responses?api-version=2025-04-01-preview (its api-version is used when options has none)"
     )
-    temperature: float = Field(
+    temperature: float | None = Field(
         default=0.0,
         ge=0.0,
         le=2.0,
-        description="Generation temperature (lower = more deterministic)"
+        description="Generation temperature (lower = more deterministic); null leaves it to the model, for models "
+                    "that only accept their default (e.g. OpenAI's reasoning models)"
+    )
+    options: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Other arguments for the provider's LangChain chat model, e.g. for azure_openai {\"api_version\": "
+                    "\"2025-04-01-preview\", \"use_responses_api\": true, \"reasoning\": {\"effort\": \"low\"}}"
     )
     max_retries: int = Field(
         default=3,

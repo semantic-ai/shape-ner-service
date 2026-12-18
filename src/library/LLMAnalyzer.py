@@ -2,6 +2,7 @@ import json
 import re
 import time
 from typing import Dict, Any, Optional
+from urllib.parse import urlsplit, parse_qs
 
 from langchain.chat_models import init_chat_model
 from langchain_core.messages import SystemMessage, HumanMessage
@@ -23,9 +24,10 @@ class LLMAnalyzer:
         model_name: str = "mistral-nemo",
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
-        temperature: float = 0.0,
+        temperature: Optional[float] = 0.0,
         max_retries: int = 3,
         retry_delay: float = 15.0,
+        options: Optional[Dict[str, Any]] = None,
     ):
         self.model_name = model_name
         self._provider = provider
@@ -37,10 +39,15 @@ class LLMAnalyzer:
         self.last_response = None
         self._endpoint = base_url or "local"
 
-        kwargs: Dict[str, Any] = {"temperature": temperature}
+        kwargs: Dict[str, Any] = {}
+        # None leaves the temperature to the model: OpenAI's reasoning models only accept their default
+        if temperature is not None:
+            kwargs["temperature"] = temperature
         if api_key:
             kwargs["api_key"] = api_key
-        if base_url:
+        if provider == "azure_openai":
+            kwargs.update(self._azure_arguments(model_name, base_url))
+        elif base_url:
             kwargs["base_url"] = base_url
         # JSON mode
         if provider == "ollama":
@@ -49,11 +56,47 @@ class LLMAnalyzer:
             # ChatMistralAI has no response_format field: passed as model_kwargs, it is sent with every request
             kwargs["model_kwargs"] = {"response_format": {"type": "json_object"}}
 
+        # Other arguments for the provider's chat model, from the config (e.g. api_version, use_responses_api)
+        kwargs.update(options or {})
+
         self._chat_model = init_chat_model(
             f"{provider}:{model_name}",
             **kwargs,
             timeout=600,
             max_retries=0,
+        )
+
+    @staticmethod
+    def _azure_arguments(deployment: str, url: Optional[str]) -> Dict[str, Any]:
+        """
+        The Azure OpenAI arguments of the chat model. url is the endpoint of the Azure resource or any URL on it,
+        e.g. the Responses API URL the Azure portal shows: the endpoint is its scheme and host, and its api-version
+        query parameter, if any, is the API version (options can override both).
+        """
+        arguments: Dict[str, Any] = {"azure_deployment": deployment}
+        if url:
+            parts = urlsplit(url)
+            arguments["azure_endpoint"] = f"{parts.scheme}://{parts.netloc}/"
+            api_version = parse_qs(parts.query).get("api-version")
+            if api_version:
+                arguments["api_version"] = api_version[0]
+            if parts.path.rstrip("/").endswith("/responses"):
+                arguments["use_responses_api"] = True
+        return arguments
+
+    @staticmethod
+    def _response_text(response) -> str:
+        """
+        The text of a chat model's response. Its content is a string, or, e.g. from OpenAI's Responses API, a list
+        of content blocks, of which the text blocks make up the answer (reasoning blocks are left out).
+        """
+        content = response.content
+        if isinstance(content, str):
+            return content
+        return "".join(
+            block if isinstance(block, str) else block.get("text", "")
+            for block in content
+            if isinstance(block, str) or block.get("type") in {"text", "output_text"}
         )
 
     def analyze_single_entry(
@@ -83,7 +126,7 @@ class LLMAnalyzer:
                 record_llm_call(self._task, self._endpoint, self.model_name, response, duration)
 
             self.last_response = response
-            result = self._parse_json(response.content)
+            result = self._parse_json(self._response_text(response))
             return self._validate_result(result, expected_schema)
 
         except Exception as e:

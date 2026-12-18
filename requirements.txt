@@ -1,9 +1,11 @@
 requests==2.34.2
 langchain==1.3.2
 langchain-core==1.4.0
-# LLM providers for init_chat_model: mistralai (config.json), ollama (also used by the test replays)
+# LLM providers for init_chat_model: mistralai (config.json), ollama (also used by the test replays), azure_openai and
+# openai (newest langchain-openai that works with langchain-core 1.4.0)
 langchain-mistralai==1.1.4
 langchain-ollama==1.1.0
+langchain-openai==1.2.2
 langchain-protocol==0.0.15
 langdetect==1.0.9
 rdflib==7.2.1
