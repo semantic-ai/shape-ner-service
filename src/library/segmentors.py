@@ -3,6 +3,7 @@ import json
 import uuid
 import textwrap
 import unicodedata
+from collections import Counter
 from pathlib import Path
 import requests
 from typing import Optional, Any, List, Dict
@@ -1020,6 +1021,92 @@ class LLMSegmentorWithShape:
                 parents[segment["shape"]] = segment
         return self._redirect(segments, merged) if merged else segments
 
+    def _extend_numbered_parts(self, segments: List[Dict[str, Any]], source: str) -> List[Dict[str, Any]]:
+        """
+        A numbered part (e.g. "Artikel 5" of a decision) runs up to the next numbered part of the same structure in the
+        same occurrence ("Artikel 6"). The LLM gives where a part ends as a line number, and may end it too early, e.g.
+        after the first of its tables, so that the rest of it belongs to no occurrence. The part is extended over that
+        gap, up to where another occurrence starts, without a heading line, blank lines or page furniture at its end
+        (see _page_furniture), and without the title of the next part (see _is_part_title): a page footer between two
+        articles belongs to neither, one between two pieces of an article belongs to it. Its property values that ran to its end (e.g. its content) are extended as well. The
+        last part is left as it is: what follows it up to the end of the occurrence that holds it (e.g. signatures)
+        need not belong to it. Only for a target with numbered_parts, after _merge_sub_parts.
+        """
+        if not self.numbered_parts:
+            return segments
+        new = sorted((s for s in segments if s["shape"]), key=lambda s: (s["start"], -s["end"]))
+
+        def holder_of(segment: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+            """The smallest occurrence of another structure the segment starts in (e.g. the decision of an article)."""
+            holders = [s for s in new if s["shape"] != segment["shape"] and s["start"] <= segment["start"] < s["end"]]
+            return min(holders, key=lambda s: s["end"] - s["start"]) if holders else None
+
+        holders = {segment["uri"]: holder_of(segment) for segment in new}
+        furniture = self._page_furniture(source)
+        for segment in new:
+            holder = holders[segment["uri"]]
+            if holder is None or self._numbered_label(segment["text"]) is None:
+                continue
+            following = [s["start"] for s in new if s["shape"] == segment["shape"] and s["start"] >= segment["end"]
+                         and holders[s["uri"]] is holder and self._numbered_label(s["text"])]
+            if not following:
+                continue
+            next_start = min(following)
+            # The part ends where any other occurrence starts, e.g. one of another structure between two articles
+            bound = min([next_start, holder["end"]] + [s["start"] for s in new if segment["end"] <= s["start"] < next_start])
+            # Up to the last line of the gap that is content: not blank, not page furniture, not a heading, and not
+            # the title of the next part on the line before it (e.g. "Heffingstermijn" above "Artikel 2.")
+            content, position = [], segment["end"]
+            for line in source[segment["end"]:bound].split("\n"):
+                if line.strip() and self._furniture_key(line) not in furniture and not self._is_heading_line(line):
+                    content.append((position, position + len(line.rstrip())))
+                position += len(line) + 1
+            if content and self._is_part_title(source, *content[-1]):
+                content.pop()
+            end = content[-1][1] if content else segment["end"]
+            if end <= segment["end"]:
+                continue
+            old_end = segment["end"]
+            for prop in segment["properties"]:
+                if ("ref" not in prop and "value" not in prop and prop.get("end") is not None
+                        and not source[prop["end"]:old_end].strip()):
+                    prop["start"], prop["end"] = self._without_heading_lines(source, prop["start"], end)
+                    prop["text"] = source[prop["start"]:prop["end"]]
+            segment["end"] = end
+            segment["text"] = source[segment["start"]:end]
+            label = self._numbered_label(segment["text"])
+            logger.info(f"Extended {segment['key']} ({label[1]}) by {end - old_end} characters, up to the next part")
+        return segments
+
+    # The title of a numbered part on the line before its number: at most this many words
+    PART_TITLE_MAX_WORDS = 6
+
+    def _is_part_title(self, source: str, start: int, end: int) -> bool:
+        """
+        The line source[start:end] is the title of the part after it, e.g. "Berekeningsgrondslag en tarief" above
+        "Artikel 5.": a short line without numbers that does not end like a sentence, after a blank line.
+        """
+        line = source[start:end].strip()
+        line_start = source.rfind("\n", 0, start) + 1
+        if not line or line_start == 0:
+            return False
+        previous = source[source.rfind("\n", 0, line_start - 1) + 1:line_start - 1]
+        return (len(line.split()) <= self.PART_TITLE_MAX_WORDS and not re.search(r"\d", line)
+                and line[-1] not in ".;:,)" and not previous.strip())
+
+    @staticmethod
+    def _furniture_key(line: str) -> str:
+        """A line with its numbers left out, e.g. "blz. # van #" for the footer "blz. 2 van 4"."""
+        return re.sub(r"\d+", "#", " ".join(line.split()))
+
+    def _page_furniture(self, source: str) -> set[str]:
+        """
+        The page headers and footers of a document, as _furniture_key gives them: the lines that occur more than once
+        in it apart from their numbers (e.g. "Elektronisch ondertekend document, blz. 2 van 4" on every page).
+        """
+        counts = Counter(self._furniture_key(line) for line in source.split("\n") if line.strip())
+        return {key for key, count in counts.items() if count > 1}
+
     @staticmethod
     def _property_order(prop: Dict[str, Any]) -> tuple:
         """Values, and refs to existing entities by their mention, in document order; other relations last."""
@@ -1221,6 +1308,7 @@ class LLMSegmentorWithShape:
             segment["properties"].sort(key=self._property_order)
 
         segments = self._merge_sub_parts(segments, source)
+        segments = self._extend_numbered_parts(segments, source)
         problems += self._unlinked(segments)
 
         # In document order

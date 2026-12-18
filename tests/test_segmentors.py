@@ -252,6 +252,65 @@ def test_a_decision_split_in_two_is_one_decision(offline_segmentor):
     assert sorted(prop["ref"] for prop in decisions[0]["properties"] if "ref" in prop) == sorted(articles)
 
 
+def test_a_numbered_part_ended_too_early_runs_up_to_the_next_part(offline_segmentor):
+    # The LLM may end an article after its first table, so that the rest of it belongs to no article: the article
+    # runs up to the next article of the same decision instead, with the page footer within it but without the page
+    # footer, the heading and the title ("Inwerkingtreding") before the next article. The last article is left as it is: the signatures after it are
+    # not part of it
+    s = offline_segmentor
+    besluit, artikel = (s.definitions_by_class[str(BESLUIT[name])] for name in ("Besluit", "Artikel"))
+    key = {(definition["key"], prop["path"]): prop["key"]
+           for definition in (besluit, artikel) for prop in definition["properties"]}
+    title, content, has_part = (key[besluit["key"], str(path)] for path in (ELI.title, PROV.value, ELI.has_part))
+    number, article_content = key[artikel["key"], str(ELI.number)], key[artikel["key"], str(PROV.value)]
+    lines = ["Retributiereglement voor het gebruik van de stedelijke infrastructuur", "", "BESLUIT",
+             "Artikel 1.", "De retributie wordt vastgesteld op:", "Zaal A 24,00", "Zaal B 57,50", "", "   ",
+             "Pagina 1 van 2", "", "Herstel van schade aan materialen", "Koffiekan 12,50", "",
+             "§2 Afwijkende retributie voor de theaterzaal.", "", "Pagina 2 van 2", "Slotbepalingen:", "",
+             "Inwerkingtreding",
+             "Artikel 2.", "Dit reglement treedt in werking op 1 oktober 2026.", "",
+             "Namens de gemeenteraad,", "De voorzitter"]
+    text = "\n".join(lines)
+    line = {content: number for number, content in enumerate(lines, start=1) if content.strip()}
+    answer = {"segments": [
+        {"id": "N1", "shape": besluit["key"], "start": 1, "end": line["De voorzitter"],
+         "first": "Retributiereglement", "last": "voorzitter",
+         "properties": [{"property": title, "start": 1, "end": 1, "first": "Retributiereglement", "last": "infrastructuur"},
+                        {"property": content, "start": line["Artikel 1."], "end": line["Dit reglement treedt in werking op 1 oktober 2026."],
+                         "first": "Artikel 1.", "last": "2026."},
+                        {"property": has_part, "ref": "N2"}, {"property": has_part, "ref": "N3"}]},
+        # Artikel 1 ends after its first table
+        {"id": "N2", "shape": artikel["key"], "start": line["Artikel 1."], "end": line["Zaal B 57,50"],
+         "first": "Artikel 1.", "last": "57,50",
+         "properties": [{"property": number, "start": line["Artikel 1."], "end": line["Artikel 1."],
+                         "first": "1", "last": "1"},
+                        {"property": article_content, "start": line["De retributie wordt vastgesteld op:"], "end": line["Zaal B 57,50"],
+                         "first": "De retributie", "last": "57,50"}]},
+        {"id": "N3", "shape": artikel["key"], "start": line["Artikel 2."], "end": line["Dit reglement treedt in werking op 1 oktober 2026."],
+         "first": "Artikel 2.", "last": "2026.",
+         "properties": [{"property": number, "start": line["Artikel 2."], "end": line["Artikel 2."],
+                         "first": "2", "last": "2"},
+                        {"property": article_content, "start": line["Dit reglement treedt in werking op 1 oktober 2026."], "end": line["Dit reglement treedt in werking op 1 oktober 2026."],
+                         "first": "Dit", "last": "2026."}]},
+    ]}
+
+    problems = []
+    segments = s._segments_from_answer(s._index_document(text), answer, problems,
+                                       {"graph": Graph(), "entities": {}, "language": "nl"})
+
+    assert problems == []
+    first, last = sorted((segment for segment in segments if segment["shape"] == artikel["uri"]),
+                         key=lambda segment: segment["start"])
+    values = {prop["path"]: prop["text"] for prop in first["properties"] if "ref" not in prop}
+    assert first["text"].startswith("Artikel 1.")
+    assert first["text"].endswith("§2 Afwijkende retributie voor de theaterzaal.")
+    assert "Pagina 1 van 2" in first["text"]
+    assert values[str(PROV.value)].startswith("De retributie wordt vastgesteld op:")
+    assert values[str(PROV.value)].endswith("§2 Afwijkende retributie voor de theaterzaal.")
+    assert values[str(ELI.number)] == "1"
+    assert last["text"] == "Artikel 2.\nDit reglement treedt in werking op 1 oktober 2026."
+
+
 def test_properties_that_need_an_iri_are_left_out(segmentor):
     # An IRI value that is not a relation to an entity (no sh:class) cannot be taken from the text
     graph = segmentor.shape_graph
@@ -281,6 +340,7 @@ def test_a_target_without_tuning_divides_documents_by_the_shape_only():
                 {"uri": "http://example.org/1.1", "shape": "S", "start": 10, "end": 21,
                  "text": "Artikel 1.1", "properties": []}]
     assert s._merge_sub_parts(segments, "Artikel 1\nArtikel 1.1") == segments
+    assert s._extend_numbered_parts(segments, "Artikel 1\nArtikel 1.1") == segments
 
 
 def test_new_entities_can_refer_to_existing_ones_of_the_right_class(offline_segmentor):

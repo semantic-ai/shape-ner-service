@@ -114,7 +114,8 @@ class TargetConfig(BaseModel):
         description="The occurrences of a structure are numbered, with numbered sub-parts (e.g. 'Artikel 1.1' under "
                     "'Artikel 1'): the prompt tells the LLM that a sub-part belongs to its part, and a sub-part or an "
                     "occurrence without a number after a numbered one that the LLM returns anyway is merged into the "
-                    "occurrence before it"
+                    "occurrence before it. A numbered part that the LLM ends before the next part of the same "
+                    "structure in the same occurrence is extended up to it"
     )
 
 
