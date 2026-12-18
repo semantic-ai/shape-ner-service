@@ -311,6 +311,35 @@ def test_a_numbered_part_ended_too_early_runs_up_to_the_next_part(offline_segmen
     assert last["text"] == "Artikel 2.\nDit reglement treedt in werking op 1 oktober 2026."
 
 
+def test_a_part_the_llm_did_not_return_is_not_added_to_the_part_before_it(offline_segmentor):
+    # The LLM may leave out an article: the article before it is extended up to where the missing one starts, not
+    # over it. A reference to an article in a sentence does not start one
+    s = offline_segmentor
+    besluit, artikel = (s.definitions_by_class[str(BESLUIT[name])] for name in ("Besluit", "Artikel"))
+    has_part = next(prop["key"] for prop in besluit["properties"] if prop["path"] == str(ELI.has_part))
+    lines = ["Reglement", "", "Artikel 7", "Wijze van inning", "De retributie is contant betaalbaar.",
+             "artikel 40 van het decreet is van toepassing.", "", "Artikel 8", "Mogelijkheid tot betwisting",
+             "De heffingsplichtige kan de retributie betwisten.", "", "Artikel 9", "Dit reglement treedt in werking."]
+    text = "\n".join(lines)
+    line = {content: number for number, content in enumerate(lines, start=1) if content.strip()}
+    answer = {"segments": [
+        {"id": "N1", "shape": besluit["key"], "start": 1, "end": len(lines), "first": "Reglement", "last": "werking.",
+         "properties": [{"property": has_part, "ref": "N2"}, {"property": has_part, "ref": "N3"}]},
+        {"id": "N2", "shape": artikel["key"], "start": line["Artikel 7"], "end": line["Wijze van inning"],
+         "first": "Artikel 7", "last": "inning", "properties": []},
+        {"id": "N3", "shape": artikel["key"], "start": line["Artikel 9"], "end": len(lines),
+         "first": "Artikel 9", "last": "werking.", "properties": []},
+    ]}
+
+    problems = []
+    segments = s._segments_from_answer(s._index_document(text), answer, problems,
+                                       {"graph": Graph(), "entities": {}, "language": "nl"})
+
+    seven = next(segment for segment in segments if segment["text"].startswith("Artikel 7"))
+    assert seven["text"].endswith("artikel 40 van het decreet is van toepassing.")
+    assert "Artikel 8" not in seven["text"]
+
+
 def test_properties_that_need_an_iri_are_left_out(segmentor):
     # An IRI value that is not a relation to an entity (no sh:class) cannot be taken from the text
     graph = segmentor.shape_graph

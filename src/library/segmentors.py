@@ -1028,7 +1028,9 @@ class LLMSegmentorWithShape:
         after the first of its tables, so that the rest of it belongs to no occurrence. The part is extended over that
         gap, up to where another occurrence starts, without a heading line, blank lines or page furniture at its end
         (see _page_furniture), and without the title of the next part (see _is_part_title): a page footer between two
-        articles belongs to neither, one between two pieces of an article belongs to it. Its property values that ran to its end (e.g. its content) are extended as well. The
+        articles belongs to neither, one between two pieces of an article belongs to it. The gap ends at a line that
+        starts a part the LLM did not return (e.g. "Artikel 8" between 7 and 9): that part is missing, not part of
+        the one before it. Its property values that ran to its end (e.g. its content) are extended as well. The
         last part is left as it is: what follows it up to the end of the occurrence that holds it (e.g. signatures)
         need not belong to it. Only for a target with numbered_parts, after _merge_sub_parts.
         """
@@ -1055,9 +1057,18 @@ class LLMSegmentorWithShape:
             # The part ends where any other occurrence starts, e.g. one of another structure between two articles
             bound = min([next_start, holder["end"]] + [s["start"] for s in new if segment["end"] <= s["start"] < next_start])
             # Up to the last line of the gap that is content: not blank, not page furniture, not a heading, and not
-            # the title of the next part on the line before it (e.g. "Heffingstermijn" above "Artikel 2.")
+            # the title of the next part on the line before it (e.g. "Heffingstermijn" above "Artikel 2."). A line
+            # that starts a part the LLM did not return (e.g. "Artikel 8" between 7 and 9) ends the gap: that part is
+            # missing, it is not part of the one before it
+            label = self._numbered_label(segment["text"])
             content, position = [], segment["end"]
             for line in source[segment["end"]:bound].split("\n"):
+                unreturned = (self._numbered_label(line)
+                              if position > segment["end"] and self._PART_NUMBER_LINE.match(line) else None)
+                if unreturned and unreturned[0] == label[0] and unreturned[1] != label[1]:
+                    logger.warning(f"{segment['key']} ({label[1]}) is followed by {line.strip()[:40]!r}, which the "
+                                   f"LLM did not return as a part of its own")
+                    break
                 if line.strip() and self._furniture_key(line) not in furniture and not self._is_heading_line(line):
                     content.append((position, position + len(line.rstrip())))
                 position += len(line) + 1
@@ -1077,6 +1088,10 @@ class LLMSegmentorWithShape:
             label = self._numbered_label(segment["text"])
             logger.info(f"Extended {segment['key']} ({label[1]}) by {end - old_end} characters, up to the next part")
         return segments
+
+    # A line that starts a numbered part: its number ends the line or is followed by ".", ":" or ")" ("Artikel 8",
+    # "Artikel 8. De ..."), unlike a reference in a sentence ("artikel 40 van het decreet")
+    _PART_NUMBER_LINE = re.compile(r"\s*[^\W\d_]+\s+\d+(?:\.\d+)*\s*(?:[.:)]|$)")
 
     # The title of a numbered part on the line before its number: at most this many words
     PART_TITLE_MAX_WORDS = 6
