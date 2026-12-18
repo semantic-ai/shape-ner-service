@@ -676,8 +676,10 @@ class LLMSegmentorWithShape:
         """
         The (start, end) character offsets in the source text of a span the LLM gave as the 1-based line numbers it
         runs from and to ("start", "end"), with the verbatim words at its start and end ("first", "last"): the lines
-        are sliced, and the anchors are matched in the first and last non-blank line of the range (leftmost and
-        rightmost), which pins the span down exactly and checks the line numbers. A problem, phrased with the key
+        are sliced, and "first" is matched where it starts in the first non-blank line of the range (leftmost) and
+        "last" where it ends in the last one (rightmost), which pins the span down exactly and checks the line numbers.
+        An anchor may run on over line breaks within the range, as when the document wraps a sentence in the middle of
+        the words copied ("... tot en met 31" / "december 2031."). A problem, phrased with the key
         the LLM knows the span by, when the line numbers and anchors do not pin it down.
         """
         _, line_offsets, source = index
@@ -713,10 +715,15 @@ class LLMSegmentorWithShape:
                     f"span, got {first!r} and {last!r}")
 
         first_lo, first_hi = line_bounds(first_line)
-        first_match = self._pattern(first).search(source, first_lo, first_hi)
         last_lo, last_hi = line_bounds(last_line)
-        # The anchor ends the span: its rightmost match in the line
-        last_matches = list(self._pattern(last).finditer(source, last_lo, last_hi))
+        # The anchor starts the span: its leftmost match that starts in the first line, possibly running on over the
+        # next lines of the range
+        first_match = self._pattern(first).search(source, first_lo, last_hi)
+        if first_match is not None and first_match.start() >= first_hi:
+            first_match = None
+        # The anchor ends the span: its rightmost match that ends in the last line, possibly starting on a line before
+        last_matches = [match for match in self._pattern(last).finditer(source, first_lo, last_hi)
+                        if match.end() > last_lo]
         if first_match is None:
             return (f"{key}: the span does not start with {first!r}: line {first_line} of the range reads "
                     f"{' '.join(source[first_lo:first_hi].split())[:60]!r}")
