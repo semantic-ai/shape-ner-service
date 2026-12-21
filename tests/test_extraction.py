@@ -4,6 +4,13 @@ from fastapi import HTTPException
 import src.extraction as extraction
 
 
+@pytest.fixture(autouse=True)
+def clear_extraction_cache():
+    extraction._extraction_cache.clear()
+    yield
+    extraction._extraction_cache.clear()
+
+
 class FakeSegmentor:
     target_classes = {
         "http://example.org/shape/BesluitShape": "http://example.org/ns#Besluit",
@@ -197,3 +204,44 @@ def test_extract_entities_skips_empty_text(monkeypatch):
     response = extraction.extract_entities("  \n ")
     assert response.entities == []
     assert response.turtle == ""
+
+
+def test_extract_entities_caches_identical_requests(monkeypatch):
+    created = []
+
+    def create_segmentor(target, **options):
+        segmentor = FakeSegmentor("")
+        created.append(segmentor)
+        return segmentor
+
+    monkeypatch.setattr(extraction, "create_segmentor", create_segmentor)
+
+    first = extraction.extract_entities("1. Een besluit.")
+    second = extraction.extract_entities("1. Een besluit.")
+    extraction.extract_entities("Andere tekst")
+    extraction.extract_entities("1. Een besluit.", shape="@prefix sh: <http://www.w3.org/ns/shacl#> .")
+
+    assert first == second
+    assert [segmentor.calls[0]["text"] for segmentor in created] == [
+        "1. Een besluit.",
+        "Andere tekst",
+        "1. Een besluit.",
+    ]
+
+
+def test_extract_entities_cache_evicts_least_recently_used(monkeypatch):
+    monkeypatch.setattr(extraction, "EXTRACTION_CACHE_SIZE", 2)
+    created = []
+
+    def create_segmentor(target, **options):
+        segmentor = FakeSegmentor("")
+        created.append(segmentor)
+        return segmentor
+
+    monkeypatch.setattr(extraction, "create_segmentor", create_segmentor)
+
+    for text in ("A", "B", "A", "C", "A", "B"):
+        extraction.extract_entities(text)
+
+    # A, B, C, then B again after it was evicted by C; the A before it is still cached
+    assert [segmentor.calls[0]["text"] for segmentor in created] == ["A", "B", "C", "B"]

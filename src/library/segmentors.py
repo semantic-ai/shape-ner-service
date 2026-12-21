@@ -1302,6 +1302,35 @@ class LLMSegmentorWithShape:
             logger.info(f"Placeholder <{class_uri}> for {passage[:60]!r}")
         return placeholders[(class_uri, passage)]
 
+    def _missing_relations(self, segments: List[Dict[str, Any]],
+                           context: Optional[Dict[str, Any]] = None) -> List[str]:
+        """
+        Required (minCount > 0) relations to a structure in scope that a returned entity has no value for, e.g. a
+        mandataris without its mandaat or person occurrence. A relation to a class with no structure in scope (e.g. a
+        language concept) cannot be discovered in the text and is left out.
+        """
+        problems = []
+        definitions = {definition["uri"]: definition for definition in self.definitions}
+        for segment in segments:
+            definition = definitions.get(segment.get("shape"))
+            if definition is None:
+                continue
+            paths = {prop["path"] for prop in segment["properties"] if "ref" in prop}
+            for prop in definition["properties"]:
+                if not prop.get("class") or prop["path"] in paths or self._structure_of(prop["class"]) is None:
+                    continue
+                try:
+                    required = int(prop.get("min_count") or 0) > 0
+                except (TypeError, ValueError):
+                    required = False
+                if required:
+                    hint = self._relation_hint(prop, context)
+                    problems.append(
+                        f"{segment['key']}, property {prop['key']} ({prop['name']}): missing required relation to "
+                        f"<{prop['class']}>; return the occurrence in the text and "
+                        f"{hint or 'give its \"ref\"'}")
+        return problems
+
     def _unlinked(self, segments: List[Dict[str, Any]]) -> List[str]:
         """New entities that another returned entity could refer to through a relation property, but none does."""
         referenced = {prop["ref"] for segment in segments for prop in segment["properties"] if "ref" in prop}
@@ -1466,6 +1495,7 @@ class LLMSegmentorWithShape:
         self._resolve_context_relations(result, context, by_key, entities, context_relations, problems)
         self._add_context_links(context, context_relations)
         segments = self._merge_sub_parts(segments, source, context_relations)
+        problems += self._missing_relations(segments, context)
         if self.require_relations:
             problems += self._unlinked(segments)
 

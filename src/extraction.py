@@ -7,7 +7,11 @@ submitted text, matching the offsets used by JavaScript strings. The request can
 SHACL Turtle, select node shapes, and list existing related entities by URI so the extracted entities can refer to
 them. Relations between extracted entities and to those related entities are returned with each entity.
 """
+import json
+import os
 import re
+from collections import OrderedDict
+from threading import Lock
 from typing import Optional
 
 from fastapi import HTTPException
@@ -15,6 +19,48 @@ from pydantic import BaseModel, Field
 
 from .config import get_config
 from .task.entity_extraction import create_segmentor
+
+# Interactive extraction responses of exactly the same request are cached, so they do not call the LLM again
+EXTRACTION_CACHE_SIZE = max(0, int(os.environ.get("EXTRACTION_CACHE_SIZE", "20")))
+_extraction_cache: OrderedDict[tuple, "ExtractionResponse"] = OrderedDict()
+_extraction_cache_lock = Lock()
+
+
+def _cache_key(
+    text: str,
+    target: str,
+    shape: Optional[str],
+    node_shapes: Optional[list[str]],
+    related_entity_uris: Optional[list[str]],
+    context: Optional[list["ExtractionContext"]],
+) -> tuple:
+    return (
+        text,
+        target,
+        shape,
+        tuple(node_shapes) if node_shapes is not None else None,
+        tuple(related_entity_uris) if related_entity_uris is not None else None,
+        tuple(
+            json.dumps(entry.model_dump() if hasattr(entry, "model_dump") else entry, sort_keys=True)
+            for entry in context
+        ) if context is not None else None,
+    )
+
+
+def _cache_get(key: tuple) -> Optional["ExtractionResponse"]:
+    with _extraction_cache_lock:
+        if key not in _extraction_cache:
+            return None
+        _extraction_cache.move_to_end(key)
+        return _extraction_cache[key]
+
+
+def _cache_put(key: tuple, value: "ExtractionResponse") -> None:
+    with _extraction_cache_lock:
+        _extraction_cache[key] = value
+        _extraction_cache.move_to_end(key)
+        while len(_extraction_cache) > EXTRACTION_CACHE_SIZE:
+            _extraction_cache.popitem(last=False)
 
 
 class ExtractionContext(BaseModel):
@@ -180,6 +226,11 @@ def extract_entities(
     if not text.strip():
         return ExtractionResponse()
 
+    cache_key = _cache_key(text, target, shape, node_shapes, related_entity_uris, context)
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     if shape is not None and node_shapes is None:
         # A custom shape without a selection: use all node shapes in it
         node_shapes = []
@@ -221,4 +272,6 @@ def extract_entities(
             entityText=segment["text"],
             relations=_relations(text, segment, entity_ids),
         ))
-    return ExtractionResponse(entities=entities, turtle=result.get("turtle", ""))
+    response = ExtractionResponse(entities=entities, turtle=result.get("turtle", ""))
+    _cache_put(cache_key, response)
+    return response

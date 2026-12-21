@@ -530,25 +530,75 @@ def test_a_mandataris_relates_its_mandaat_with_org_holds():
     s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay")
     mandataris = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandataris"]
     mandaat = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandaat"]
+    persoon = s.definitions_by_class["http://xmlns.com/foaf/0.1/Person"]
     holds = next(prop for prop in mandataris["properties"]
                  if prop["path"] == "http://www.w3.org/ns/org#holds")
+    person_relation = next(prop for prop in mandataris["properties"]
+                           if prop["path"] == "http://data.vlaanderen.be/ns/mandaat#isBestuurlijkeAliasVan")
     assert holds["class"] == "http://data.vlaanderen.be/ns/mandaat#Mandaat"
     assert s._relation_hint(holds) == f'give the "ref" of an {mandaat["key"]} occurrence'
+    assert s._relation_hint(person_relation) == f'give the "ref" of an {persoon["key"]} occurrence'
 
     text = "Schepen Robin Gouwy"
     answer = {"segments": [
         {"id": "N1", "shape": mandataris["key"], "start": 1, "end": 1, "first": "Schepen", "last": "Gouwy",
-         "properties": [{"property": holds["key"], "ref": "N2"}]},
+         "properties": [{"property": holds["key"], "ref": "N2"},
+                        {"property": person_relation["key"], "ref": "N3"}]},
         {"id": "N2", "shape": mandaat["key"], "start": 1, "end": 1, "first": "Schepen", "last": "Schepen"},
+        {"id": "N3", "shape": persoon["key"], "start": 1, "end": 1, "first": "Robin", "last": "Gouwy"},
     ]}
     problems = []
     segments = s._segments_from_answer(s._index_document(text), answer, problems,
                                        {"graph": Graph(), "entities": {}, "language": "nl"})
     assert problems == []
     by_key = {segment["key"]: segment for segment in segments}
-    assert [segment["text"] for segment in segments] == ["Schepen Robin Gouwy", "Schepen"]
-    assert by_key["N1"]["properties"] == [{"path": "http://www.w3.org/ns/org#holds",
-                                          "ref": by_key["N2"]["uri"]}]
+    assert [segment["text"] for segment in segments] == ["Schepen Robin Gouwy", "Schepen", "Robin Gouwy"]
+    assert by_key["N1"]["properties"] == [
+        {"path": "http://www.w3.org/ns/org#holds", "ref": by_key["N2"]["uri"]},
+        {"path": "http://data.vlaanderen.be/ns/mandaat#isBestuurlijkeAliasVan", "ref": by_key["N3"]["uri"]},
+    ]
+
+
+def test_a_mandataris_without_its_mandaat_and_person_is_asked_again():
+    # When the LLM returns only the outer mandataris for "raadslid jos jannssens", the missing inner mandaat and
+    # person occurrences are fed back so the LLM returns them and relates them to the mandataris
+    from src.config import get_config
+    from src.library.segmentors import LLMSegmentorWithShape
+    from tests.support import capture_llm_calls
+    target = get_config().segmentation.targets["entities"]
+    s = LLMSegmentorWithShape(target, provider="ollama", model_name="replay")
+    s._detect_language = lambda text: "nl"
+    mandataris = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandataris"]
+    mandaat = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandaat"]
+    persoon = s.definitions_by_class["http://xmlns.com/foaf/0.1/Person"]
+    holds = next(prop for prop in mandataris["properties"]
+                 if prop["path"] == "http://www.w3.org/ns/org#holds")
+    person_relation = next(prop for prop in mandataris["properties"]
+                           if prop["path"] == "http://data.vlaanderen.be/ns/mandaat#isBestuurlijkeAliasVan")
+    text = "raadslid jos jannssens"
+    outer = {"id": "N1", "shape": mandataris["key"], "start": 1, "end": 1,
+             "first": "raadslid", "last": "jannssens", "properties": []}
+    first = {"segments": [outer]}
+    second = {"segments": [
+        {**outer, "properties": [{"property": holds["key"], "ref": "N2"},
+                                 {"property": person_relation["key"], "ref": "N3"}]},
+        {"id": "N2", "shape": mandaat["key"], "start": 1, "end": 1,
+         "first": "raadslid", "last": "raadslid"},
+        {"id": "N3", "shape": persoon["key"], "start": 1, "end": 1,
+         "first": "jos", "last": "jannssens"},
+    ]}
+
+    calls = capture_llm_calls(s, [first, second])
+    result = s.segment_and_validate(text)
+
+    assert len(calls) == 2
+    assert f"N1, property {holds['key']} (mandaat): missing required relation" in calls[1]["user"]
+    assert f"N1, property {person_relation['key']} (persoon): missing required relation" in calls[1]["user"]
+    assert [(segment["shape"], segment["text"]) for segment in result["segments"]] == [
+        (mandataris["uri"], text),
+        (mandaat["uri"], "raadslid"),
+        (persoon["uri"], "jos jannssens"),
+    ]
 
 
 def test_a_custom_shape_and_node_shape_selection_override_the_target():
@@ -696,6 +746,12 @@ def test_context_relations_are_resolved_and_serialized_without_duplicating_conte
     assert [e["key"] for e in context["context"]] == ["C1", "C2"]
 
     mandataris = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandataris"]
+    mandaat = s.definitions_by_class["http://data.vlaanderen.be/ns/mandaat#Mandaat"]
+    persoon = s.definitions_by_class["http://xmlns.com/foaf/0.1/Person"]
+    holds = next(prop for prop in mandataris["properties"]
+                 if prop["path"] == "http://www.w3.org/ns/org#holds")
+    person_relation = next(prop for prop in mandataris["properties"]
+                           if prop["path"] == "http://data.vlaanderen.be/ns/mandaat#isBestuurlijkeAliasVan")
     c1 = s.context_definitions[0]
     voorzitter = next(prop for prop in c1["properties"]
                       if prop["path"] == "http://data.vlaanderen.be/ns/besluit#heeftVoorzitter")
@@ -704,7 +760,13 @@ def test_context_relations_are_resolved_and_serialized_without_duplicating_conte
     text = "Voorzitter raadslid Robin Gouwy."
     answer = {"segments": [
         {"id": "N1", "shape": mandataris["key"], "start": 1, "end": 1,
-         "first": "raadslid", "last": "Gouwy", "properties": []},
+         "first": "raadslid", "last": "Gouwy", "properties": [
+             {"property": holds["key"], "ref": "N2"},
+             {"property": person_relation["key"], "ref": "N3"}]},
+        {"id": "N2", "shape": mandaat["key"], "start": 1, "end": 1,
+         "first": "raadslid", "last": "raadslid"},
+        {"id": "N3", "shape": persoon["key"], "start": 1, "end": 1,
+         "first": "Robin", "last": "Gouwy"},
     ], "relations": [
         {"subject": "C1", "property": voorzitter["key"], "ref": "N1"},
         {"subject": "C1", "property": generated["key"], "ref": "C2"},

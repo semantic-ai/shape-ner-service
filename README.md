@@ -127,6 +127,10 @@ Settings are in `config/config.json`, validated at startup via Pydantic: invalid
 descriptive error. Secrets go in environment variables, with `__` as the nested delimiter (e.g.
 `SEGMENTATION__LLM__API_KEY`), set in `docker-compose.override.yml`; never commit them to `config/config.json`.
 
+Interactive `POST /extract` responses are cached in an in-process LRU cache keyed by the exact request data (`text`,
+`target`, `shape`, `nodeShapes`, `relatedEntities` and `context`), so an identical request does not call the LLM
+again. The cache holds 20 responses by default; set `EXTRACTION_CACHE_SIZE` to change its size (`0` disables it).
+
 ### `segmentation.llm`
 
 | Key | Default | Effect |
