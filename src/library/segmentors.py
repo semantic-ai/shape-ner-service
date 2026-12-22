@@ -210,8 +210,10 @@ class LLMSegmentorWithShape:
     # Relative paths in the target are resolved against the project root
     PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-    def __init__(self, target, api_key: str = None, base_url: str = None, model_name: str = "mistral-nemo", temperature: float = 0.0, provider: str = "ollama", max_retries: int = 3, retry_delay: float = 15.0,
-                 shape: Optional[str] = None, node_shapes: Optional[List[str]] = None,
+    def __init__(self, target, api_key: str = None, base_url: str = None, model_name: str = "mistral-nemo",
+                 temperature: float = 0.0, provider: str = "ollama", max_retries: int = 3,
+                 retry_delay: float = 15.0, shape: Optional[str] = None,
+                 node_shapes: Optional[List[str]] = None,
                  related_entity_uris: Optional[List[str]] = None,
                  context: Optional[List[Dict[str, Any]]] = None):
         """target: what to segment and how, a TargetConfig of the app config (segmentation.targets). shape overrides the
@@ -242,9 +244,12 @@ class LLMSegmentorWithShape:
         self.require_relations = target.require_relations
         self.shape_graph = (Graph().parse(data=shape, format="turtle") if shape is not None
                             else Graph().parse(self._resolve(target.shape_path), format="turtle"))
+        self._target_shape_graph_cache: Optional[Graph] = None
         # rdfs:subClassOf hierarchy, e.g. besluit:Besluit -> eli:LegalExpression -> eli:Expression
         self.ontology = self._load_ontologies(target.ontologies)
-        self.definitions = self._load_shape_definitions(node_shapes if node_shapes is not None else target.node_shapes)
+        selected_shapes = node_shapes if node_shapes is not None else (
+            [] if shape is not None else target.node_shapes)
+        self.definitions = self._load_shape_definitions(selected_shapes)
         if not self.definitions:
             raise ValueError("No sh:NodeShape found in the given SHACL shape.")
         self._load_examples(self._resolve(target.html_example_path).read_text(encoding="utf-8")
@@ -259,6 +264,7 @@ class LLMSegmentorWithShape:
         self.target_classes = {definition["uri"]: definition["target_class"] for definition in self.definitions}
         self.class_names = {definition["target_class"]: definition["name"] for definition in self.definitions
                             if definition["target_class"]}
+        self.definitions_by_uri = {definition["uri"]: definition for definition in self.definitions}
         self.definitions_by_class = {definition["target_class"]: definition for definition in self.definitions
                                      if definition["target_class"]}
         self.properties_by_key: Dict[str, Dict[str, Any]] = {}
@@ -434,8 +440,7 @@ class LLMSegmentorWithShape:
     @staticmethod
     def _is_turtle(value: str) -> bool:
         """Whether a context shape value is SHACL Turtle rather than a node shape URI."""
-        return ("\n" in value or "@prefix" in value or "PREFIX " in value
-                or "sh:NodeShape" in value or "a sh:NodeShape" in value)
+        return "\n" in value or "@prefix" in value or "PREFIX " in value or "sh:NodeShape" in value
 
     @staticmethod
     def _shape_closure(graph: Graph, root) -> Graph:
@@ -454,6 +459,57 @@ class LLMSegmentorWithShape:
                     queue.append(obj)
         return closure
 
+    def _target_shape_graph(self) -> Graph:
+        """The target's shape graph, loaded on demand when a custom shape overrides it."""
+        if self._target_shape_graph_cache is None:
+            self._target_shape_graph_cache = Graph().parse(
+                self._resolve(self.target_shape_path), format="turtle")
+        return self._target_shape_graph_cache
+
+    @staticmethod
+    def _node_shapes_for_class(graph: Graph, class_uri: str) -> List[Any]:
+        shapes = []
+        for shape in graph.subjects(RDF.type, SH.NodeShape):
+            target_class = graph.value(shape, SH.targetClass)
+            if target_class is not None and str(target_class) == class_uri:
+                shapes.append(shape)
+        return sorted(shapes, key=str)
+
+    def _context_shape_uri(self, shape, shape_turtle, context_type) -> Optional[str]:
+        """The node shape URI for a context entity, from its shape URI, Turtle or RDF type."""
+        parsed_shape = None
+        if shape and self._is_turtle(str(shape)):
+            shape_turtle, shape = shape, None
+        if shape_turtle:
+            parsed_shape = Graph().parse(data=shape_turtle, format="turtle")
+            self.shape_graph += parsed_shape
+
+        if shape:
+            shape_node = URIRef(str(shape))
+            if (shape_node, RDF.type, SH.NodeShape) not in self.shape_graph:
+                # A custom extraction shape may not contain the context shape: take it from the target's shape
+                closure = self._shape_closure(self._target_shape_graph(), shape_node)
+                if (shape_node, RDF.type, SH.NodeShape) not in closure:
+                    raise ValueError(f"Context node shape not found in SHACL shape: {shape_node}")
+                self.shape_graph += closure
+            return str(shape_node)
+
+        if context_type:
+            candidates = self._node_shapes_for_class(self.shape_graph, context_type)
+            if not candidates:
+                target_graph = self._target_shape_graph()
+                candidates = self._node_shapes_for_class(target_graph, context_type)
+                if candidates:
+                    self.shape_graph += self._shape_closure(target_graph, candidates[0])
+            if candidates:
+                return str(candidates[0])
+
+        if parsed_shape is not None:
+            candidates = sorted(set(parsed_shape.subjects(RDF.type, SH.NodeShape)), key=str)
+            if candidates:
+                return str(candidates[0])
+        return None
+
     def _load_context_definitions(self) -> None:
         """
         Load the node shape of every context entity (by URI from the shape graph, or from Turtle) for its relation
@@ -468,39 +524,7 @@ class LLMSegmentorWithShape:
             shape_turtle = self._entry_value(entry, "shapeTurtle")
             context_type = self._entry_value(entry, "type")
             label = self._entry_value(entry, "label")
-            parsed_shape = None
-            if shape and self._is_turtle(str(shape)):
-                shape_turtle = shape
-                shape = None
-            if shape_turtle:
-                parsed_shape = Graph().parse(data=shape_turtle, format="turtle")
-                self.shape_graph += parsed_shape
-
-            shape_uri = None
-            if shape:
-                shape_uri = str(shape)
-                if (URIRef(shape_uri), RDF.type, SH.NodeShape) not in self.shape_graph:
-                    # A custom extraction shape may not contain the context shape: take it from the target's shape
-                    default_graph = Graph().parse(self._resolve(self.target_shape_path), format="turtle")
-                    closure = self._shape_closure(default_graph, URIRef(shape_uri))
-                    if (URIRef(shape_uri), RDF.type, SH.NodeShape) not in closure:
-                        raise ValueError(f"Context node shape not found in SHACL shape: {shape_uri}")
-                    self.shape_graph += closure
-            else:
-                candidates = []
-                if context_type:
-                    candidates = [s for s in self.shape_graph.subjects(RDF.type, SH.NodeShape)
-                                  if self._value(s, SH.targetClass) == context_type]
-                    if not candidates:
-                        default_graph = Graph().parse(self._resolve(self.target_shape_path), format="turtle")
-                        candidates = [s for s in default_graph.subjects(RDF.type, SH.NodeShape)
-                                      if str(default_graph.value(s, SH.targetClass)) == context_type]
-                        if candidates:
-                            self.shape_graph += self._shape_closure(default_graph, candidates[0])
-                elif parsed_shape is not None:
-                    candidates = sorted(set(parsed_shape.subjects(RDF.type, SH.NodeShape)), key=str)
-                if candidates:
-                    shape_uri = str(sorted(candidates, key=str)[0])
+            shape_uri = self._context_shape_uri(shape, shape_turtle, context_type)
 
             if shape_uri is None:
                 self.context_definitions.append({
@@ -738,16 +762,25 @@ class LLMSegmentorWithShape:
         graph = self.fetch_entities(list(dict.fromkeys(related_uris + context_uris)))
         if labels is None:
             labels = {uri: self._label_from_graph(graph, URIRef(uri)) for uri in related_uris}
+        return {
+            "graph": graph,
+            "entities": self._related_entities(graph, labels),
+            "context": self._context_entities(graph),
+        }
+
+    def _related_entities(self, graph: Graph,
+                          labels: Dict[str, Optional[str]]) -> Dict[str, Dict[str, Any]]:
         # In the order of their labels (e.g. names), which the LLM looks them up by; without one, by URI
         labels = dict(sorted(labels.items(), key=lambda item: (" ".join((item[1] or "").split()).lower(), item[0])))
-
         entities = {}
         for i, (uri, label) in enumerate(labels.items(), start=1):
             types = {str(t) for t in graph.objects(URIRef(uri), RDF.type)}
             entities[f"E{i}"] = {"uri": uri, "label": label, "types": types}
             if not types:
                 logger.warning(f"Related entity {uri} has no rdf:type in the triplestore")
+        return entities
 
+    def _context_entities(self, graph: Graph) -> List[Dict[str, Any]]:
         context = []
         for definition in self.context_definitions:
             uri = definition["context_uri"]
@@ -762,7 +795,7 @@ class LLMSegmentorWithShape:
                 "types": types,
                 "definition": definition,
             })
-        return {"graph": graph, "entities": entities, "context": context}
+        return context
 
     def _detect_language(self, text: str) -> Optional[str]:
         if self.LANGUAGE:
@@ -779,81 +812,98 @@ class LLMSegmentorWithShape:
     RELATED_RULE = ("Check each of the existing entities below for whether the document mentions it (e.g. by the "
                     "name in its label), one by one, until the end of the list: every one it mentions is referred to "
                     "by a relation of an occurrence.")
+    CONTEXT_ENTITIES_RULE = ("Context entities are existing entities outside the document that it can relate to; "
+                             "they are never occurrences, do not return them or give them properties. Their relations "
+                             "can be given in a top-level \"relations\" list of the answer: each relation has "
+                             "\"subject\" (the context key), \"property\" (the context property key) and \"ref\" (an "
+                             "occurrence id or existing entity key), following the same rules as other relations. "
+                             "Give every relation the document supports between a context entity and the occurrences "
+                             "you return.")
+    CONTEXT_RELATIONS_RULE = ("In addition to the OUTPUT CONTRACT, when CONTEXT ENTITIES are given return a "
+                              "top-level \"relations\" list: {\"segments\": [...], \"relations\": [{\"subject\": "
+                              "\"C1\", \"property\": \"C1.P1\", \"ref\": \"N1\"}]}. Omit \"relations\" when there "
+                              "are none. A relation of a context entity is only given when the document supports it "
+                              "and refers to an occurrence or existing entity of the class the relation needs; "
+                              "never refer to the context entity itself.")
+
+    @staticmethod
+    def _render_entity_header(key: str, entity: Dict[str, Any]) -> List[str]:
+        lines = [f"[{key}] <{entity['uri']}>"]
+        if entity.get("label"):
+            lines.append(f"  Label: {' '.join(entity['label'].split())}")
+        lines.append(f"  Types: {', '.join(f'<{t}>' for t in sorted(entity['types'])) or 'unknown'}")
+        return lines
+
+    def _render_existing_entities(self, context: Dict[str, Any]) -> List[str]:
+        if not context["entities"]:
+            return []
+        lines = ["", "    EXISTING ENTITIES",
+                 *textwrap.wrap(self.RELATED_RULE, width=self.RULE_WIDTH, initial_indent="    ",
+                                subsequent_indent="    "), ""]
+        for key, entity in context["entities"].items():
+            lines += self._render_entity_header(key, entity)
+            if entity.get("label"):
+                continue  # the label describes it; its values would only bury the keys and labels in long lists
+            subject = URIRef(entity["uri"])
+            known = []
+            for p in sorted({p for p in context["graph"].predicates(subject)
+                             if p not in (RDF.type, self.MU_UUID)}, key=str):
+                values = [f"<{o}>" if isinstance(o, URIRef) else f'"{" ".join(str(o).split())[:60]}"'
+                          for o in list(context["graph"].objects(subject, p))[:3]]
+                known.append(f"    <{p}>: {', '.join(values)}")
+            if known:
+                lines.append("  Known values:")
+                lines += known
+        return lines
+
+    def _render_context_entity_relations(self, entity: Dict[str, Any],
+                                         context_view: Dict[str, Any]) -> List[str]:
+        definition = entity.get("definition")
+        if not definition or not definition.get("properties"):
+            return []
+        relations = []
+        for prop in definition["properties"]:
+            if not prop.get("class"):
+                continue
+            hint = self._relation_hint(prop, context_view)
+            if not hint:
+                continue
+            line = f"    [{prop['key']}] {prop['name']}: path <{prop['path']}>"
+            if prop.get("description"):
+                line += f", {prop['description']}"
+            line += f" (relation to an instance of <{prop['class']}>: {hint})"
+            relations.append(line)
+        return relations
+
+    def _render_context_entities(self, context: Dict[str, Any]) -> List[str]:
+        if not context.get("context"):
+            return []
+        # Context relations point at occurrences or existing related entities; links between context entities
+        # (e.g. behandeling -> besluit) are proposed by the service itself.
+        context_view = {**context, "context": []}
+        lines = [
+            "",
+            "    CONTEXT ENTITIES",
+            *textwrap.wrap(self.CONTEXT_ENTITIES_RULE, width=self.RULE_WIDTH, initial_indent="    ",
+                           subsequent_indent="    "),
+            "",
+        ]
+        for entity in context["context"]:
+            lines += self._render_entity_header(entity["key"], entity)
+            relations = self._render_context_entity_relations(entity, context_view)
+            if relations:
+                lines.append("  Relations:")
+                lines += relations
+        lines += [
+            "",
+            "    CONTEXT RELATIONS",
+            *textwrap.wrap(self.CONTEXT_RELATIONS_RULE, width=self.RULE_WIDTH, initial_indent="    ",
+                           subsequent_indent="    "),
+        ]
+        return lines
 
     def _render_context(self, context: Dict[str, Any]) -> str:
-        lines: List[str] = []
-        if context["entities"]:
-            lines = ["", "    EXISTING ENTITIES",
-                     *textwrap.wrap(self.RELATED_RULE, width=self.RULE_WIDTH, initial_indent="    ",
-                                    subsequent_indent="    "), ""]
-            for key, entity in context["entities"].items():
-                subject = URIRef(entity["uri"])
-                lines.append(f"[{key}] <{entity['uri']}>")
-                if entity.get("label"):
-                    lines.append(f"  Label: {' '.join(entity['label'].split())}")
-                lines.append(f"  Types: {', '.join(f'<{t}>' for t in sorted(entity['types'])) or 'unknown'}")
-                if entity.get("label"):
-                    continue  # the label describes it; its values would only bury the keys and labels in long lists
-                known = []
-                for p in sorted({p for p in context["graph"].predicates(subject) if p not in (RDF.type, self.MU_UUID)}, key=str):
-                    values = [f"<{o}>" if isinstance(o, URIRef) else f'"{" ".join(str(o).split())[:60]}"'
-                              for o in list(context["graph"].objects(subject, p))[:3]]
-                    known.append(f"    <{p}>: {', '.join(values)}")
-                if known:
-                    lines.append("  Known values:")
-                    lines += known
-
-        if context.get("context"):
-            # Context relations point at occurrences or existing related entities; links between context entities
-            # (e.g. behandeling -> besluit) are proposed by the service itself.
-            context_view = {**context, "context": []}
-            lines += [
-                "",
-                "    CONTEXT ENTITIES",
-                *textwrap.wrap(
-                    "Context entities are existing entities outside the document that it can relate to; they are "
-                    "never occurrences, do not return them or give them properties. Their relations can be given "
-                    "in a top-level \"relations\" list of the answer: each relation has \"subject\" (the context "
-                    "key), \"property\" (the context property key) and \"ref\" (an occurrence id or existing "
-                    "entity key), following the same rules as other relations. Give every relation the document "
-                    "supports between a context entity and the occurrences you return.",
-                    width=self.RULE_WIDTH, initial_indent="    ", subsequent_indent="    "),
-                "",
-            ]
-            for entity in context["context"]:
-                lines.append(f"[{entity['key']}] <{entity['uri']}>")
-                if entity.get("label"):
-                    lines.append(f"  Label: {' '.join(entity['label'].split())}")
-                lines.append(f"  Types: {', '.join(f'<{t}>' for t in sorted(entity['types'])) or 'unknown'}")
-                definition = entity.get("definition")
-                relations = []
-                if definition and definition.get("properties"):
-                    for prop in definition["properties"]:
-                        if not prop.get("class"):
-                            continue
-                        hint = self._relation_hint(prop, context_view)
-                        if not hint:
-                            continue
-                        line = f"    [{prop['key']}] {prop['name']}: path <{prop['path']}>"
-                        if prop.get("description"):
-                            line += f", {prop['description']}"
-                        line += f" (relation to an instance of <{prop['class']}>: {hint})"
-                        relations.append(line)
-                if relations:
-                    lines.append("  Relations:")
-                    lines += relations
-            lines += [
-                "",
-                "    CONTEXT RELATIONS",
-                *textwrap.wrap(
-                    "In addition to the OUTPUT CONTRACT, when CONTEXT ENTITIES are given return a top-level "
-                    "\"relations\" list: {\"segments\": [...], \"relations\": [{\"subject\": \"C1\", "
-                    "\"property\": \"C1.P1\", \"ref\": \"N1\"}]}. Omit \"relations\" when there are none. "
-                    "A relation of a context entity is only given when the document supports it and refers to an "
-                    "occurrence or existing entity of the class the relation needs; never refer to the context "
-                    "entity itself.",
-                    width=self.RULE_WIDTH, initial_indent="    ", subsequent_indent="    "),
-            ]
+        lines = self._render_existing_entities(context) + self._render_context_entities(context)
         return "\n".join(lines) + "\n" if lines else ""
 
     # Indexing the document: every line numbered, so the LLM can give a span as the lines it runs from and to with
@@ -1119,6 +1169,16 @@ class LLMSegmentorWithShape:
         class_name = re.split(r"[#/]", class_uri.rstrip("#/"))[-1].lower()
         return self.URI_TEMPLATE.format(class_name=class_name, uuid=entity_uuid), entity_uuid
 
+    @staticmethod
+    def _unique_context_relations(relations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        unique, seen = [], set()
+        for relation in relations:
+            key = (relation.get("subject"), relation.get("path"), relation.get("ref"))
+            if key not in seen:
+                seen.add(key)
+                unique.append(relation)
+        return unique
+
     def to_turtle(self, segments: List[Dict[str, Any]],
                   context_relations: Optional[List[Dict[str, Any]]] = None) -> str:
         """Serialize the new entities and the relations proposed from context entities."""
@@ -1133,18 +1193,22 @@ class LLMSegmentorWithShape:
                          Literal(prop["text"], lang=prop.get("lang")))
                 statements.append(f"{URIRef(prop['path']).n3()} {value.n3()}")
             blocks.append(f"{URIRef(segment['uri']).n3()} " + " ;\n    ".join(statements) + " .")
-        context_blocks: Dict[str, List[tuple[str, str]]] = {}
-        seen = set()
-        for relation in context_relations or []:
-            subject, path, ref = relation.get("subject"), relation.get("path"), relation.get("ref")
-            if not subject or not path or not ref or (subject, path, ref) in seen:
-                continue
-            seen.add((subject, path, ref))
-            context_blocks.setdefault(subject, []).append((path, ref))
-        for subject, triples in context_blocks.items():
-            statements = [f"{URIRef(path).n3()} {URIRef(ref).n3()}" for path, ref in triples]
-            blocks.append(f"{URIRef(subject).n3()} " + " ;\n    ".join(statements) + " .")
+        blocks += self._context_turtle_blocks(context_relations)
         return "\n\n".join(blocks) + ("\n" if blocks else "")
+
+    def _context_turtle_blocks(self, context_relations: Optional[List[Dict[str, Any]]]) -> List[str]:
+        context_blocks: Dict[str, List[tuple[str, str]]] = {}
+        for relation in self._unique_context_relations(context_relations or []):
+            subject, path, ref = relation.get("subject"), relation.get("path"), relation.get("ref")
+            if not subject or not path or not ref:
+                continue
+            context_blocks.setdefault(subject, []).append((path, ref))
+        return [
+            f"{URIRef(subject).n3()} "
+            + " ;\n    ".join(f"{URIRef(path).n3()} {URIRef(ref).n3()}" for path, ref in triples)
+            + " ."
+            for subject, triples in context_blocks.items()
+        ]
 
     def _ask(self, document: str, task: Any = None, feedback: Optional[str] = None, system_prompt: Optional[str] = None) -> Dict[str, Any]:
         logger.info(f"Running shape-driven LLM segmentation with {self.analyzer.model_name}...")
@@ -1270,16 +1334,11 @@ class LLMSegmentorWithShape:
                 properties.append(prop)
             segment["properties"] = properties
         if context_relations is not None:
-            redirected, seen = [], set()
+            redirected = []
             for relation in context_relations:
                 target = merged.get(relation.get("ref"))
-                if target:
-                    relation = {**relation, "ref": target["uri"]}
-                key = (relation.get("subject"), relation.get("path"), relation.get("ref"))
-                if key not in seen:
-                    seen.add(key)
-                    redirected.append(relation)
-            context_relations[:] = redirected
+                redirected.append({**relation, "ref": target["uri"]} if target else relation)
+            context_relations[:] = self._unique_context_relations(redirected)
         return kept
 
     @staticmethod
@@ -1310,9 +1369,8 @@ class LLMSegmentorWithShape:
         language concept) cannot be discovered in the text and is left out.
         """
         problems = []
-        definitions = {definition["uri"]: definition for definition in self.definitions}
         for segment in segments:
-            definition = definitions.get(segment.get("shape"))
+            definition = self.definitions_by_uri.get(segment.get("shape"))
             if definition is None:
                 continue
             paths = {prop["path"] for prop in segment["properties"] if "ref" in prop}
@@ -1334,7 +1392,6 @@ class LLMSegmentorWithShape:
     def _unlinked(self, segments: List[Dict[str, Any]]) -> List[str]:
         """New entities that another returned entity could refer to through a relation property, but none does."""
         referenced = {prop["ref"] for segment in segments for prop in segment["properties"] if "ref" in prop}
-        definitions = {d["uri"]: d for d in self.definitions}
         problems = []
         for segment in segments:
             if segment["uri"] in referenced or not segment["shape"]:
@@ -1342,7 +1399,8 @@ class LLMSegmentorWithShape:
             classes = self._superclasses(self.target_classes.get(segment["shape"]) or "")
             candidates = [f"{owner['key']} via {prop['key']} ({prop['name']})"
                           for owner in segments if owner is not segment and owner["shape"]
-                          for prop in definitions[owner["shape"]]["properties"] if prop["class"] in classes]
+                          for prop in self.definitions_by_uri[owner["shape"]]["properties"]
+                          if prop["class"] in classes]
             if candidates:
                 problems.append(f"{segment['key']} is not referred to by any relation; it could be referred to by "
                                 f"{', '.join(candidates)}")
@@ -1508,6 +1566,50 @@ class LLMSegmentorWithShape:
     BESLUIT_CLASS = "http://data.vlaanderen.be/ns/besluit#Besluit"
     GENERATED_PATH = "http://www.w3.org/ns/prov#generated"
 
+    def _resolve_context_relation_ref(
+        self,
+        subject_key: str,
+        property_key: str,
+        relation_class: str,
+        ref: str,
+        by_key: Dict[str, Dict[str, Any]],
+        entities: Dict[str, Dict[str, Any]],
+        context_entities: Dict[str, Dict[str, Any]],
+        raw_ref: Any,
+    ) -> tuple[Optional[str], Optional[str]]:
+        if ref in by_key:
+            segment = by_key[ref]
+            referred_class = segment.get("class") or self.target_classes.get(segment.get("shape"))
+            if referred_class and relation_class not in self._superclasses(referred_class):
+                return None, (f"{subject_key}, property {property_key}: {ref} is not an instance of "
+                              f"<{relation_class}>")
+            return segment["uri"], None
+        if ref in entities:
+            if not self._can_play(entities[ref]["types"], relation_class):
+                return None, (f"{subject_key}, property {property_key}: existing entity {ref} is not an "
+                              f"instance of <{relation_class}>")
+            return entities[ref]["uri"], None
+        if ref in context_entities:
+            if ref == subject_key:
+                return None, (f"{subject_key}, property {property_key}: a relation never refers to the "
+                              f"context entity itself")
+            if not self._can_play(context_entities[ref]["types"], relation_class):
+                return None, (f"{subject_key}, property {property_key}: context entity {ref} is not an "
+                              f"instance of <{relation_class}>")
+            return context_entities[ref]["uri"], None
+        return None, (f"{subject_key}, property {property_key}: relation needs a \"ref\" to an "
+                      f"occurrence id, existing entity key or context key, got {raw_ref!r}")
+
+    @staticmethod
+    def _propose_context_relation(context: Dict[str, Any], context_relations: List[Dict[str, Any]],
+                                  subject_uri: str, path: str, ref_uri: str) -> None:
+        triple = (URIRef(subject_uri), URIRef(path), URIRef(ref_uri))
+        if triple in context["graph"]:
+            return  # already in the triplestore: do not duplicate it
+        entry = {"subject": subject_uri, "path": path, "ref": ref_uri}
+        if entry not in context_relations:
+            context_relations.append(entry)
+
     def _resolve_context_relations(self, result: Dict[str, Any], context: Dict[str, Any],
                                    by_key: Dict[str, Dict[str, Any]], entities: Dict[str, Dict[str, Any]],
                                    context_relations: List[Dict[str, Any]], problems: List[str]) -> None:
@@ -1532,40 +1634,13 @@ class LLMSegmentorWithShape:
             if not prop.get("class"):
                 problems.append(f"{subject_key}, property {property_key}: not a relation property")
                 continue
-            relation_class = prop["class"]
-            if ref in by_key:
-                segment = by_key[ref]
-                referred_class = segment.get("class") or self.target_classes.get(segment.get("shape"))
-                if referred_class and relation_class not in self._superclasses(referred_class):
-                    problems.append(f"{subject_key}, property {property_key}: {ref} is not an instance of "
-                                    f"<{relation_class}>")
-                    continue
-                ref_uri = segment["uri"]
-            elif ref in entities:
-                if not self._can_play(entities[ref]["types"], relation_class):
-                    problems.append(f"{subject_key}, property {property_key}: existing entity {ref} is not an "
-                                    f"instance of <{relation_class}>")
-                    continue
-                ref_uri = entities[ref]["uri"]
-            elif ref in context_entities:
-                if ref == subject_key:
-                    problems.append(f"{subject_key}, property {property_key}: a relation never refers to the "
-                                    f"context entity itself")
-                    continue
-                if not self._can_play(context_entities[ref]["types"], relation_class):
-                    problems.append(f"{subject_key}, property {property_key}: context entity {ref} is not an "
-                                    f"instance of <{relation_class}>")
-                    continue
-                ref_uri = context_entities[ref]["uri"]
-            else:
-                problems.append(f"{subject_key}, property {property_key}: relation needs a \"ref\" to an "
-                                f"occurrence id, existing entity key or context key, got {relation.get('ref')!r}")
+            ref_uri, problem = self._resolve_context_relation_ref(
+                subject_key, property_key, prop["class"], ref, by_key, entities, context_entities,
+                relation.get("ref"))
+            if problem:
+                problems.append(problem)
                 continue
-            if (URIRef(subject["uri"]), URIRef(prop["path"]), URIRef(ref_uri)) in context["graph"]:
-                continue  # already in the triplestore: do not duplicate it
-            entry = {"subject": subject["uri"], "path": prop["path"], "ref": ref_uri}
-            if entry not in context_relations:
-                context_relations.append(entry)
+            self._propose_context_relation(context, context_relations, subject["uri"], prop["path"], ref_uri)
 
     def _add_context_links(self, context: Dict[str, Any], context_relations: List[Dict[str, Any]]) -> None:
         """Propose the behandeling's prov:generated link to each besluit context when it is not there yet."""
@@ -1574,11 +1649,6 @@ class LLMSegmentorWithShape:
         besluiten = [e for e in context_entities if self.BESLUIT_CLASS in e["types"]]
         for behandeling in behandelingen:
             for besluit in besluiten:
-                if behandeling["uri"] == besluit["uri"]:
-                    continue
-                triple = (URIRef(behandeling["uri"]), URIRef(self.GENERATED_PATH), URIRef(besluit["uri"]))
-                if triple in context["graph"]:
-                    continue
-                entry = {"subject": behandeling["uri"], "path": self.GENERATED_PATH, "ref": besluit["uri"]}
-                if entry not in context_relations:
-                    context_relations.append(entry)
+                if behandeling["uri"] != besluit["uri"]:
+                    self._propose_context_relation(
+                        context, context_relations, behandeling["uri"], self.GENERATED_PATH, besluit["uri"])

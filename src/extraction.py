@@ -40,10 +40,8 @@ def _cache_key(
         shape,
         tuple(node_shapes) if node_shapes is not None else None,
         tuple(related_entity_uris) if related_entity_uris is not None else None,
-        tuple(
-            json.dumps(entry.model_dump() if hasattr(entry, "model_dump") else entry, sort_keys=True)
-            for entry in context
-        ) if context is not None else None,
+        tuple(json.dumps(entry.model_dump(), sort_keys=True) for entry in context)
+        if context is not None else None,
     )
 
 
@@ -188,17 +186,76 @@ def _relations(
         if "ref" not in prop or not prop.get("path"):
             continue
         ref = prop["ref"]
-        target = ExtractedRelationTarget()
         if ref in entity_ids:
-            target.entityId = entity_ids[ref]
+            target = ExtractedRelationTarget(entityId=entity_ids[ref])
+        elif "start" in prop and "end" in prop:
+            target = ExtractedRelationTarget(
+                uri=ref,
+                start=_utf16_offset(text, prop["start"]),
+                end=_utf16_offset(text, prop["end"]),
+                entityText=prop.get("text"),
+            )
         else:
-            target.uri = ref
-            if "start" in prop and "end" in prop:
-                target.start = _utf16_offset(text, prop["start"])
-                target.end = _utf16_offset(text, prop["end"])
-                target.entityText = prop.get("text")
+            target = ExtractedRelationTarget(uri=ref)
         relations.append(ExtractedRelation(predicate=prop["path"], object=target))
     return relations
+
+
+def _resolve_target(target: Optional[str]) -> str:
+    targets = get_config().segmentation.targets
+    if target is None:
+        return next(iter(targets))
+    if target not in targets:
+        raise HTTPException(status_code=404, detail=f"Unknown target {target!r}")
+    return target
+
+
+def _create_segmentor(
+    target: str,
+    shape: Optional[str],
+    node_shapes: Optional[list[str]],
+    related_entity_uris: Optional[list[str]],
+    context: Optional[list[ExtractionContext]],
+):
+    if shape is not None and node_shapes is None:
+        # A custom shape without a selection: use all node shapes in it
+        node_shapes = []
+    options = {
+        "shape": shape,
+        "node_shapes": node_shapes,
+        "related_entity_uris": related_entity_uris,
+        "context": context,
+    }
+    options = {key: value for key, value in options.items() if value is not None}
+    try:
+        return create_segmentor(target, **options)
+    except Exception as error:
+        raise HTTPException(status_code=400, detail=f"Could not load extraction shape: {error}") from error
+
+
+def _build_response(text: str, segmentor, result: dict) -> ExtractionResponse:
+    segments = result["segments"]
+    entity_ids = {
+        segment["uri"]: segment.get("key") or f"N{index + 1}"
+        for index, segment in enumerate(segments)
+    }
+
+    entities = []
+    for segment in segments:
+        entity_type = segment.get("class") or segmentor.target_classes.get(segment.get("shape"))
+        if not entity_type:
+            continue
+        entities.append(ExtractedEntity(
+            id=entity_ids[segment["uri"]],
+            uri=segment["uri"],
+            start=_utf16_offset(text, segment["start"]),
+            end=_utf16_offset(text, segment["end"]),
+            type=entity_type,
+            typeLabel=segmentor.class_names.get(entity_type) or _local_name(entity_type),
+            entityText=segment["text"],
+            relations=_relations(text, segment, entity_ids),
+        ))
+    return ExtractionResponse(entities=entities, turtle=result.get("turtle", ""))
 
 
 def extract_entities(
@@ -217,12 +274,7 @@ def extract_entities(
     entities, together with the Turtle of the proposed additions (new entities and relations from context entities).
     Writes nothing to the triplestore; related and context entities are only read to determine their types and labels.
     """
-    targets = get_config().segmentation.targets
-    if target is None:
-        target = next(iter(targets))
-    elif target not in targets:
-        raise HTTPException(status_code=404, detail=f"Unknown target {target!r}")
-
+    target = _resolve_target(target)
     if not text.strip():
         return ExtractionResponse()
 
@@ -231,47 +283,9 @@ def extract_entities(
     if cached is not None:
         return cached
 
-    if shape is not None and node_shapes is None:
-        # A custom shape without a selection: use all node shapes in it
-        node_shapes = []
-
-    options = {}
-    if shape is not None:
-        options["shape"] = shape
-    if node_shapes is not None:
-        options["node_shapes"] = node_shapes
-    if related_entity_uris is not None:
-        options["related_entity_uris"] = related_entity_uris
-    if context is not None:
-        options["context"] = context
-    try:
-        segmentor = create_segmentor(target, **options) if options else create_segmentor(target)
-    except Exception as error:
-        raise HTTPException(status_code=400, detail=f"Could not load extraction shape: {error}") from error
-
+    segmentor = _create_segmentor(target, shape, node_shapes, related_entity_uris, context)
     # No task (so no AI call is recorded) and no target resource (so no related entities are fetched by query)
     result = segmentor.segment_and_validate(text)
-    segments = result["segments"]
-    entity_ids = {
-        segment["uri"]: segment.get("key") or f"N{index + 1}"
-        for index, segment in enumerate(segments)
-    }
-
-    entities = []
-    for segment in segments:
-        entity_type = segment.get("class") or segmentor.target_classes.get(segment.get("shape"))
-        if not entity_type:
-            continue
-        entities.append(ExtractedEntity(
-            id=entity_ids[segment["uri"]],
-            uri=segment["uri"],
-            start=_utf16_offset(text, segment["start"]),
-            end=_utf16_offset(text, segment["end"]),
-            type=entity_type,
-            typeLabel=getattr(segmentor, "class_names", {}).get(entity_type) or _local_name(entity_type),
-            entityText=segment["text"],
-            relations=_relations(text, segment, entity_ids),
-        ))
-    response = ExtractionResponse(entities=entities, turtle=result.get("turtle", ""))
+    response = _build_response(text, segmentor, result)
     _cache_put(cache_key, response)
     return response
